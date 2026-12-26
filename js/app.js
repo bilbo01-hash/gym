@@ -1,0 +1,122 @@
+import { DataTooNewError } from './db.js';
+import { formatDuration } from './format.js';
+import { activeWorkout, seed } from './store.js';
+import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer } from './timer.js';
+import { button, closeSheets, h, icon, reportError } from './ui.js';
+import { initUpdates } from './update.js';
+import { renderExercise, renderExercises } from './views/exercises.js';
+import { renderHistory, renderHistoryEntry } from './views/history.js';
+import { renderHome } from './views/home.js';
+import { renderDay, renderPlan, renderPlans } from './views/plans.js';
+import { renderSettings } from './views/settings.js';
+import { renderWorkout } from './views/workout.js';
+
+const view = document.getElementById('view');
+const tabs = document.getElementById('tabs');
+const timerBar = document.getElementById('timer');
+
+const TABS = [
+  ['training', 'Training', 'training'],
+  ['plaene', 'Pläne', 'plan'],
+  ['verlauf', 'Verlauf', 'history'],
+  ['uebungen', 'Übungen', 'exercises'],
+];
+
+const ROUTES = {
+  training: [renderHome],
+  workout: [renderWorkout],
+  plaene: [renderPlans, renderPlan, renderDay],
+  verlauf: [renderHistory, renderHistoryEntry],
+  uebungen: [renderExercises, renderExercise],
+  einstellungen: [renderSettings],
+};
+
+let cleanup = null;
+let navigation = 0;
+
+async function navigate() {
+  const [name, ...params] = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
+  const render = ROUTES[name]?.[params.length];
+  if (!render) { location.replace('#/training'); return; }
+  const current = ++navigation;
+  closeSheets();
+  cleanup?.();
+  cleanup = null;
+  document.body.classList.toggle('in-workout', name === 'workout');
+  tabs.replaceChildren(...TABS.map(([id, label, symbol]) =>
+    h('a', { href: `#/${id}`, 'aria-current': id === name ? 'page' : null }, icon(symbol), h('span', {}, label))));
+  // Jede Ansicht zeichnet in ihren eigenen Rahmen, damit eine langsame alte keine neue überschreibt.
+  const page = h('div', { class: 'page' });
+  try {
+    const done = await render(page, ...params);
+    if (current !== navigation) { done?.(); return; }
+    cleanup = done ?? null;
+    view.replaceChildren(page);
+    view.scrollTop = 0;
+  } catch (error) {
+    if (current !== navigation) return;
+    view.replaceChildren(h('div', { class: 'empty' },
+      h('p', {}, 'Diese Ansicht konnte nicht geladen werden. Deine Daten sind davon nicht betroffen.'),
+      button('Noch einmal versuchen', navigate, 'primary')));
+    reportError(error);
+  }
+}
+
+// ---- Pausenleiste ----
+
+const timeText = h('span', { class: 'timer-time' });
+const timeLabel = h('span', { class: 'muted' });
+const timerButtons = h('div', { class: 'timer-buttons' },
+  button('+30 s', () => extendTimer(30)),
+  button('Beenden', stopTimer));
+const progress = h('div', { class: 'timer-progress' });
+timerBar.append(progress, h('div', { class: 'timer-text' }, timeLabel, timeText), timerButtons);
+
+onTimer(() => {
+  const timer = currentTimer();
+  timerBar.hidden = !timer;
+  if (!timer) return;
+  const left = secondsLeft(timer);
+  const over = left <= 0;
+  timerBar.classList.toggle('over', over);
+  timeLabel.textContent = over ? 'Pause vorbei seit' : 'Pause';
+  timeText.textContent = formatDuration(over ? Math.floor(-left) : Math.ceil(left));
+  const total = (timer.endsAt - timer.startedAt) / 1000;
+  progress.style.transform = `scaleX(${over ? 1 : Math.min(1, Math.max(0, left / total))})`;
+});
+
+// ---- Start ----
+
+function showStartError(error) {
+  console.error(error);
+  const text = error instanceof DataTooNewError
+    ? 'Deine Daten stammen von einer neueren App-Version. Schließe die App ganz, stelle eine Internetverbindung her und öffne sie erneut.'
+    : 'Die Datenbank lässt sich gerade nicht öffnen. Schließe die App ganz und öffne sie erneut. Lösche die App nicht vom Home-Bildschirm, sonst gehen deine Daten verloren.';
+  view.replaceChildren(h('div', { class: 'empty' }, h('p', {}, text), button('Neu laden', () => location.reload(), 'primary')));
+}
+
+const withTimeout = (promise, ms) => Promise.race([
+  promise, new Promise((_, reject) => { setTimeout(() => reject(new Error('Zeitüberschreitung')), ms); }),
+]);
+
+async function start() {
+  try {
+    await withTimeout(seed(), 10_000);
+  } catch (error) {
+    showStartError(error);
+    initUpdates(() => {}).catch(console.error);
+    return;
+  }
+  navigator.storage?.persist?.().catch(() => {});
+  await loadTimer();
+  window.addEventListener('hashchange', navigate);
+  // Beim Öffnen direkt zurück ins laufende Training.
+  if (!location.hash && (await activeWorkout())) history.replaceState(null, '', '#/workout');
+  await navigate();
+  initUpdates(() => { if (location.hash === '#/training') navigate(); }).catch(console.error);
+}
+
+// iOS lässt die Seite nach dem Schließen der Tastatur manchmal verschoben stehen.
+document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 50));
+
+start();
