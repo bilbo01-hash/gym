@@ -2,7 +2,9 @@
 
 Trainings-App als PWA für das iPhone. Komplett auf Deutsch, offline, ohne Login und Server.
 Der Besitzer programmiert kaum: technische Entscheidungen selbst treffen und kurz auf Deutsch erklären.
-Dieses Repository wird öffentlich. Keine persönlichen Angaben und keine Trainingsdaten hineinschreiben.
+Dieses Repository ist öffentlich. Keine persönlichen Angaben und keine Trainingsdaten hineinschreiben.
+
+**Nächste Aufgabe: Animationen und Muskeln. Zuerst [PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md) lesen.**
 
 ## Feste Regeln
 
@@ -35,6 +37,23 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Auf localhost ist der Service Worker aus, damit man immer den neuesten Code sieht. Mit `?sw=1` einschalten.
   Der eingebaute Browser der Claude-App ist dafür ungeeignet, dafür gibt es das Skript.
 
+## Stand (26.12.2026)
+
+- Version 1.0.0 ist fertig, auf dem PC getestet und veröffentlicht: Pläne, Training mit einzeln gespeicherten Sätzen,
+  Pausentimer, Verlauf, 51 Übungen und eigene, Export und Import, Offline-Betrieb, Updates.
+- Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
+- Repository: https://github.com/bilbo01-hash/gym
+- Vom Besitzer auf dem iPhone ausprobiert: Installation und Offline-Start bestätigt, sonst fiel nichts auf.
+- **Animationen:** Plan und Zuordnung sind vom Besitzer bestätigt, Lizenzen geprüft, Blaufärbung am PC getestet.
+  Am Code ist dafür noch nichts geändert. Gebaut wird erst, wenn der Besitzer den Start gibt.
+
+## Offene Punkte
+
+- Animationen Etappe 1: fünf Übungen (Oberkörper A), dann iPhone-Test des Besitzers und sein OK, dann der Rest.
+  Unsichere Zuordnungen und technische Fragen dazu stehen in `PLAN-ANIMATIONEN.md`.
+- Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
+  und bei Stummschaltung, Export über „Teilen“ und Import. Bei Meldungen dazu zuerst dort suchen.
+
 ## Entscheidungen
 
 | Thema | Entscheidung | Grund |
@@ -49,38 +68,47 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Updates | Neue Version wartet, solange ein Training läuft; sonst beim Start oder per Taste | Kein Neuladen mitten im Training |
 | Bankdrücken | In der Übungsliste, nicht im Beispielplan | Wunsch des Besitzers |
 | Hosting | GitHub Pages, Branch `main`, Hauptordner | Kostenlos, kein Build |
+| Animationen | `free-exercise-3d` (CC0), nur benötigte Dateien, in der App gespeichert | Lizenz geklärt, läuft offline |
+| Anleitungen | Deutsche Texte von RepDB, Link in den Einstellungen ist Pflicht | Lizenz verlangt es; nicht als Datensatz weitergeben |
+| Zuordnung | Im Code über feste Übungs-IDs, nicht in der Datenbank | Keine Migration, Nutzerdaten bleiben unberührt |
+| Blaue Muskeln | CSS-Mischmodus `hue`, sonst Originalfarben | `hue-rotate` färbt auch die graue Figur |
+| Muskelangaben | Es gilt unser Katalog, nicht die Einfärbung der Animation | Funktioniert auch bei eigenen Übungen |
 
-## Aufbau
+Die letzten fünf Zeilen sind beschlossen, aber noch nicht gebaut.
 
+## Projektaufbau
+
+- `index.html` Grundgerüst und Sicherheitsregeln (CSP), `css/app.css` Aussehen, `version.js` einzige Stelle für die Version
+- `js/app.js` Start, Navigation und Timerleiste
 - `js/db.js` Datenbank, Migrationen, automatische Sicherungen
 - `js/store.js` Fachlogik (Pläne, Trainings, Sätze, Vorschläge)
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
 - `js/backup.js` Export, Import, Prüfung der Dateien
 - `js/timer.js` Pausentimer, Display anlassen, Ton
-- `js/update.js`, `sw.js` Offline-Betrieb und Updates
+- `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version, Dateien aus der Liste `FILES`)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei, `js/app.js` Navigation und Start
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`
+- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung und Symbole, `icons/` App-Symbole
+- `PLAN-ANIMATIONEN.md` Plan und Zuordnungsliste für die nächste Aufgabe
 
 ## Datenmodell (Version 1)
 
-- `exercises`: Name, Gerät, Haupt- und Nebenmuskeln, `type` (weight/bodyweight), Gewichtsschritt, custom, archived
-- `plans`: `days[]` mit `items[]` (Übung, Sätze, Wdh. von/bis, Pause in Sekunden), `active`, `sessionsPerWeek`
-- `goals`: ab wann welches Wochenziel galt (für Wochen-Streaks)
-- `workouts`: Status active/done, Beginn, Ende, `localDate`, Kopie des Plantags
-- `sets`: Training, Übung, Position, Gewicht, Wdh., `kind` (bisher nur `work`), Zielbereich, Zeitpunkt
-- `meta`: Einstellungen, laufender Timer, letzter Export, Katalogversion
-- Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
+Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
+
+- `exercises`: `id`, `name`, `equipment`, `primary[]` und `secondary[]` (Haupt- und Hilfsmuskeln),
+  `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`
+- `plans`: `id`, `name`, `active`, `sessionsPerWeek`, `days[]` mit `items[]`
+  (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`)
+- `goals`: `validFrom`, `sessionsPerWeek`, `planId`: ab wann welches Wochenziel galt (für Wochen-Streaks)
+- `workouts`: `status` (active/done), `startedAt`, `finishedAt`, `localDate`, `planId`, `planName`, `dayId`, `dayName`,
+  `items[]` (Kopie des Plantags mit Übungsnamen), `currentItem`. Nie zwei aktive Trainings gleichzeitig.
+- `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
+  `targetRepMin`, `targetRepMax`, `completedAt`
+- `meta`: Schlüssel und Wert: `settings`, `timer`, `lastExportAt`, `catalogVersion`
+- Dazu `createdAt` und `updatedAt`, wo sinnvoll. Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
+- Exportdatei: `app`, `schemaVersion`, `appVersion`, `exportedAt`, `data` (alle Stores)
 
 ## Später (noch nicht bauen)
 
-Fortschrittskurven und Bestwerte, Wochen-Streaks (keine Tages-Streaks), Animationen nur mit geklärter Lizenz,
+Fortschrittskurven und Bestwerte, Wochen-Streaks (keine Tages-Streaks),
 regelbasierte Planbewertung (Sätze pro Muskel und Woche, Hinweis zur Gewichtssteigerung).
-
-## Stand
-
-- 26.12.2026: Version 1.0.0 fertig gebaut, auf dem PC getestet und veröffentlicht.
-- Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
-- Repository: https://github.com/bilbo01-hash/gym
-- 26.12.2026: Vom Besitzer auf dem iPhone ausprobiert. Installation und Offline-Start bestätigt, sonst fiel nichts auf.
-- Nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik und bei
-  Stummschaltung, Export über „Teilen“ und Import. Bei Meldungen dazu zuerst dort suchen.
