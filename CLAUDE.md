@@ -57,11 +57,12 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.3.0:** Vorschaubilder im Tab „Übungen“, in der Übungsauswahl und im Plan, von dort geht es zur Technik.
   Muskeln sind fest eingetragen, die Muskelauswahl ist weg. Am PC getestet (iPhone-Größe, offline, Update von 1.2.0
   mitten im Training). Auf dem iPhone noch nicht geprüft.
+- **Version 1.3.1:** Vorschaubilder auch im Verlauf und in der Übersicht „Übung 1 von 5“. Startseite, Tageskarten und
+  die Taste „Weiter“ bleiben bewusst ohne Übungsbilder.
 
 ## Offene Punkte
 
-- Übungen stehen noch ohne Bild da: Startseite (Karte „Als Nächstes dran“, Tageskarten), Tageskarten im Plan,
-  Übersicht „Übung 1 von 5“ und Taste „Weiter“ im Training, Trainings im Verlauf. Der Besitzer entscheidet, ob das bleibt.
+- iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik

@@ -5,7 +5,7 @@ import {
 import { prepareSound, startTimer, stopTimer } from '../timer.js';
 import { button, confirmSheet, h, icon, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
 import { pickExercise } from './exercises.js';
-import { exerciseStage, exerciseThumb } from './technique.js';
+import { exerciseStage, exerciseThumb, withTechnique } from './technique.js';
 
 const whole = (text) => {
   const value = parseNumber(text);
@@ -102,8 +102,9 @@ export async function renderWorkout(root) {
     const action = await openSheet(workout.dayName, (close) => [
       h('div', { class: 'list' }, items.map((i, n) => {
         const count = setsFor(i).length;
-        return row(i.name, `${count} von ${plural(i.sets, 'Satz', 'Sätzen')}`, () => close(n),
-          { trailing: isDone(i) ? icon('check') : icon('next') });
+        return withTechnique(exercises.get(i.exerciseId), i.name,
+          row(i.name, `${count} von ${plural(i.sets, 'Satz', 'Sätzen')}`, () => close(n),
+            { trailing: isDone(i) ? icon('check') : icon('next') }));
       })),
       button('Training beenden', () => close('finish')),
     ]);

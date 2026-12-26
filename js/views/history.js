@@ -3,6 +3,7 @@ import { addSet, deleteWorkout, exerciseMap, finishedWorkouts, getWorkout, setsO
 import * as db from '../db.js';
 import { button, confirmSheet, emptyState, h, header, icon, row, safely, toast } from '../ui.js';
 import { isBodyweight } from '../format.js';
+import { withTechnique } from './technique.js';
 import { editSet, enterSet } from './workout.js';
 
 export async function renderHistory(root) {
@@ -54,7 +55,7 @@ export async function renderHistoryEntry(root, id) {
       await redraw();
     });
     return h('section', { class: 'history-exercise' },
-      h('h2', {}, item.name),
+      withTechnique(exercise, item.name, h('h2', {}, item.name)),
       h('ol', { class: 'sets' }, own.map((set, n) => h('li', {}, h('button', {
         type: 'button', class: 'set', 'aria-label': `Satz ${n + 1}: ${formatSet(set, exercise)}, bearbeiten`,
         onclick: safely(async () => { if (await editSet(set, exercise, `${item.name}, Satz ${n + 1}`)) await redraw(); }),
