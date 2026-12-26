@@ -3,6 +3,7 @@ import { formatDuration, formatTarget, parseDuration, parseNumber, plural } from
 import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan } from '../store.js';
 import { askText, button, confirmSheet, emptyState, h, header, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
 import { pickExercise } from './exercises.js';
+import { withTechnique } from './technique.js';
 
 const move = (list, from, to) => {
   if (to < 0 || to >= list.length) return;
@@ -167,7 +168,7 @@ export async function renderDay(root, planId, dayId) {
       ? h('div', { class: 'list' }, day.items.map((item, i) => {
         const name = exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung';
         const shift = (offset) => safely(async () => { move(day.items, i, i + offset); await saveAndRedraw(); });
-        return h('div', { class: 'row-group' },
+        return withTechnique(exercises.get(item.exerciseId), name,
           row(name, formatTarget(item), safely(() => edit(item)), { trailing: '' }),
           iconButton('up', `${name} nach oben`, shift(-1), { disabled: i === 0 }),
           iconButton('down', `${name} nach unten`, shift(1), { disabled: i === day.items.length - 1 }));

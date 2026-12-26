@@ -8,7 +8,7 @@ import { mediaFor, mediaIds } from '../js/media.js';
 import '../js/range.js';
 import * as store from '../js/store.js';
 import { secondsLeft } from '../js/timer.js';
-import { exerciseStage, showTechnique } from '../js/views/technique.js';
+import { exerciseStage, exerciseThumb, showTechnique, withTechnique } from '../js/views/technique.js';
 
 const NAME = 'gym-app-test';
 const tests = [];
@@ -279,7 +279,7 @@ test('Animationen gehören zu echten Übungen und sind vollständig', async () =
   equal(mediaIds().sort(), CATALOG.map((e) => e.id).sort(), 'jede mitgelieferte Übung genau einmal');
   for (const [id, m] of media) {
     equal(m.steps.length > 1 && m.tips.length > 0, true, `${id}: Texte`);
-    for (const [file, type] of [[m.video, 'video/mp4'], [m.poster, 'image/webp']]) {
+    for (const [file, type] of [[m.video, 'video/mp4'], [m.poster, 'image/webp'], [m.thumb, 'image/webp']]) {
       const response = await fetch(`../${file}`);
       equal([response.ok, response.headers.get('Content-Type')], [true, type], file);
     }
@@ -328,6 +328,28 @@ test('Eigene Übung: Körperfigur statt Video, Name bleibt Text', async () => {
   equal([dialog.querySelector('h2').textContent, dialog.querySelectorAll('video, b').length], ['<b>Meine</b>', 0]);
   dialog.close();
   await closed;
+});
+
+test('Muskeln mitgelieferter Übungen kommen aus dem Katalog, eigene bleiben eigene', async () => {
+  await store.seed();
+  await db.put('exercises', { ...(await db.get('exercises', 'latzug')), primary: ['waden'], secondary: [] });
+  const own = await store.saveExercise({ name: 'Eigene', equipment: 'sonstiges', type: 'weight', step: 1, primary: [], secondary: [] });
+  const map = await store.exerciseMap();
+  const known = CATALOG.find((e) => e.id === 'latzug');
+  equal([map.get('latzug').primary, (await store.getExercise('latzug')).secondary], [known.primary, known.secondary]);
+  equal(map.get(own.id).primary, []);
+  equal((await db.get('exercises', 'latzug')).primary, ['waden'], 'gespeicherte Daten unberührt');
+  backup.parseImport(JSON.stringify(await backup.createExport())); // Übung ohne Muskeln bleibt importierbar
+});
+
+test('Vorschaubild: Standbild lädt nach, sonst Körperfigur', () => {
+  const known = CATALOG.find((e) => e.id === 'latzug');
+  const img = exerciseThumb(known, { lazy: true }).querySelector('img');
+  equal([img.loading, img.getAttribute('src')], ['lazy', mediaFor('latzug').thumb]);
+  equal(withTechnique(known, known.name).querySelectorAll('video').length, 0, 'Video in der Liste');
+  for (const e of [undefined, { id: store.newId(), name: 'x', primary: [], secondary: [] }]) {
+    equal(exerciseThumb(e).querySelectorAll('svg.body-figure').length, 1);
+  }
 });
 
 const list = document.getElementById('list');

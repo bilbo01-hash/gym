@@ -43,9 +43,17 @@ export async function seed() {
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'de');
 
-export const listExercises = async () => (await db.getAll('exercises')).sort(byName);
-export const getExercise = (id) => db.get('exercises', id);
-export const exerciseMap = async () => new Map((await db.getAll('exercises')).map((e) => [e.id, e]));
+// Muskeln der mitgelieferten Übungen kommen immer aus dem Katalog. So gelten Berichtigungen dort sofort,
+// ohne dass gespeicherte Daten angefasst werden.
+const inCatalog = new Map(CATALOG.map((e) => [e.id, e]));
+const withMuscles = (exercise) => {
+  const known = inCatalog.get(exercise?.id);
+  return known ? { ...exercise, primary: known.primary, secondary: known.secondary } : exercise;
+};
+
+export const listExercises = async () => (await db.getAll('exercises')).map(withMuscles).sort(byName);
+export const getExercise = async (id) => withMuscles(await db.get('exercises', id));
+export const exerciseMap = async () => new Map((await listExercises()).map((e) => [e.id, e]));
 
 export function saveExercise(exercise) {
   const now = Date.now();

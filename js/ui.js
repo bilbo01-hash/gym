@@ -53,9 +53,10 @@ export function header(title, { back, action, sub } = {}) {
     action);
 }
 
-// Antippbare Zeile mit Titel, Zusatztext und Pfeil.
-export function row(title, sub, target, { trailing = icon('next'), label } = {}) {
+// Antippbare Zeile mit Titel, Zusatztext und Pfeil, auf Wunsch mit Bild davor.
+export function row(title, sub, target, { leading, trailing = icon('next'), label } = {}) {
   const content = [
+    leading,
     h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, title), sub && h('span', { class: 'muted' }, sub)),
     trailing,
   ];

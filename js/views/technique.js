@@ -77,22 +77,34 @@ export function exerciseStage(exercise, name) {
   return stage;
 }
 
-// Rundes Vorschaubild. Ohne Animation zeigt es die Körperfigur.
-export function exerciseThumb(exercise) {
+// Kleines Standbild. Ohne Animation oder wenn die Datei fehlt, zeigt es die Körperfigur.
+// lazy: erst laden, wenn das Bild beim Scrollen in die Nähe kommt.
+export function exerciseThumb(exercise, { lazy = false } = {}) {
   const media = mediaFor(exercise?.id);
-  return media
-    ? h('span', { class: 'thumb clip' }, h('img', { src: media.poster, alt: '', decoding: 'sync' }))
-    : h('span', { class: 'thumb' }, bodyFigure(exercise, 'auto'));
+  const box = h('span', { class: 'thumb' });
+  const showFigure = () => { box.classList.add('figure'); box.replaceChildren(bodyFigure(exercise, 'auto')); };
+  if (media) box.append(h('img', { loading: lazy && 'lazy', decoding: lazy ? 'async' : 'sync', alt: '', onerror: showFigure, src: media.thumb }));
+  else showFigure();
+  return box;
 }
+
+// Listenzeile, bei der das Bild die Technik öffnet und der Rest seine eigene Aufgabe behält.
+export const withTechnique = (exercise, name, ...rest) => h('div', { class: 'row-group' },
+  h('button', { type: 'button', class: 'thumb-open', 'aria-label': `Technik: ${name}`, onclick: () => showTechnique(exercise, name) },
+    exerciseThumb(exercise, { lazy: true })),
+  rest);
 
 const muscleList = (title, ids, kind) => ids.length > 0 && h('div', {},
   h('h3', { class: `muscle-title ${kind}` }, title),
   h('p', {}, ids.map((id) => MUSCLES[id]?.name ?? id).join(', ')));
 
-export function showTechnique(exercise, name = exercise.name) {
+// footer(close) liefert auf Wunsch weitere Tasten am Ende.
+export function showTechnique(exercise, name = exercise.name, footer = () => null) {
   const media = mediaFor(exercise?.id);
   const { primary = [], secondary = [] } = exercise ?? {};
-  return openSheet(name, () => [
+  // Sonst holt iOS beim Schließen die Tastatur zurück und verschiebt die Liste.
+  if (document.activeElement?.matches('input')) document.activeElement.blur();
+  return openSheet(name, (close) => [
     media && animation(exercise),
     h('section', { class: 'muscles' },
       bodyFigure(exercise),
@@ -102,5 +114,6 @@ export function showTechnique(exercise, name = exercise.name) {
     media && h('section', { class: 'guide' }, h('h3', {}, 'Ausführung'), h('ol', {}, media.steps.map((step) => h('li', {}, step)))),
     media && h('section', { class: 'guide' }, h('h3', {}, 'Tipps'), h('ul', {}, media.tips.map((tip) => h('li', {}, tip)))),
     !media && h('p', { class: 'muted' }, 'Zu dieser Übung gibt es keine Animation und keine Anleitung.'),
+    footer(close),
   ].filter(Boolean), { tall: true });
 }

@@ -95,7 +95,8 @@ button:disabled { opacity: .35; cursor: default; }
 .row > .icon { color: var(--muted); }
 .row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { font-weight: 550; overflow-wrap: anywhere; }
-.row-group { display: flex; align-items: center; }
+.row-group { display: flex; align-items: center; gap: 12px; }
+.row-group .icon-btn { margin-left: -12px; }
 .row-group .row { flex: 1; min-width: 0; }
 .empty { display: flex; flex-direction: column; gap: 16px; padding: 28px 0; color: var(--muted); }
 .page > .empty:only-child, #view > .empty { padding: calc(var(--top) + 40px) var(--edge); }
@@ -117,6 +118,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .field-error:empty { display: none; }
 .form { display: flex; flex-direction: column; gap: 16px; }
 .form .chips { margin: 8px 0 14px; }
+.more summary { display: flex; align-items: center; min-height: 48px; color: var(--green); font-weight: 500; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(var(--edge) * -1); padding: 2px var(--edge); scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
@@ -192,8 +195,13 @@ body:has(#timer:not([hidden])) .page > .stage { height: clamp(110px, 16dvh, 160p
 .thumb-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 4px; border: 2px solid var(--control); border-radius: 50%; background: transparent; cursor: pointer; }
 .thumb-btn.active { border-color: var(--green); border-width: 3px; padding: 3px; }
 .thumb { display: flex; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
-.thumb:not(.clip) { padding: 5px 0; background: var(--raised); }
+.thumb.figure { padding: 5px 0; background: var(--raised); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
+/* In Listen eckiger, damit mehr vom Bild zu sehen ist */
+.thumb-open { flex: none; width: 56px; height: 56px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.thumb-open .thumb, .row > .thumb { flex: none; width: 56px; height: 56px; border-radius: 14px; }
+.thumb-open:active { opacity: .7; }
+.sheet .thumb.figure { background: var(--control); }
 .thumb-btn.done:not(.active) .thumb { opacity: .5; }
 .thumb-check { position: absolute; right: -3px; bottom: -3px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--bg); border-radius: 50%; background: var(--green); color: var(--on-green); }
 .thumb-check .icon { width: 14px; height: 14px; stroke-width: 3.5; }

@@ -1,8 +1,8 @@
 import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
 import { formatNumber } from '../format.js';
-import { getExercise, listExercises, saveExercise } from '../store.js';
+import { listExercises, saveExercise } from '../store.js';
 import { button, chips, confirmSheet, emptyState, h, header, openSheet, row, safely, stepper, toast } from '../ui.js';
-import { showTechnique } from './technique.js';
+import { exerciseThumb, showTechnique, withTechnique } from './technique.js';
 
 const ALL = 'Alle';
 const HIDDEN = 'Ausgeblendet';
@@ -12,12 +12,15 @@ let search = '';
 const muscleNames = (ids) => ids.map((id) => MUSCLES[id]?.name ?? id).join(', ');
 const groupsOf = (exercise) => exercise.primary.map((id) => MUSCLES[id]?.group);
 const describe = (exercise) => `${muscleNames(exercise.primary)} · ${EQUIPMENT[exercise.equipment] ?? 'Sonstiges'}`;
+const subtitle = (exercise) => muscleNames(exercise.primary) || (EQUIPMENT[exercise.equipment] ?? 'Sonstiges');
 
 // Suchfeld, Filter und Liste. Wird in der Übungsliste und beim Auswählen benutzt.
-function exerciseBrowser(exercises, { state, onpick, showHidden = false, footer }) {
+// toRow(übung) liefert die Zeile. draw(neueListe) zeichnet neu, Suche und Filter bleiben dabei stehen.
+function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }) {
   const list = h('div', { class: 'list' });
   const filters = h('div');
-  const draw = () => {
+  const draw = (updated = exercises) => {
+    exercises = updated;
     const options = [ALL, ...GROUPS];
     if (showHidden && exercises.some((e) => e.archived)) options.push(HIDDEN);
     if (!options.includes(state.filter)) state.filter = ALL;
@@ -29,9 +32,7 @@ function exerciseBrowser(exercises, { state, onpick, showHidden = false, footer 
       (state.filter === HIDDEN ? e.archived : !e.archived)
       && ([ALL, HIDDEN].includes(state.filter) || groupsOf(e).includes(state.filter))
       && words.every((word) => `${e.name} ${describe(e)}`.toLocaleLowerCase('de').includes(word)));
-    list.replaceChildren(...(hits.length
-      ? hits.map((e) => row(e.name, describe(e), onpick(e)))
-      : [emptyState('Keine passende Übung gefunden.')]), footer ?? '');
+    list.replaceChildren(...(hits.length ? hits.map(toRow) : [emptyState('Keine passende Übung gefunden.')]), footer ?? '');
   };
   const input = h('input', {
     type: 'search', placeholder: 'Übung suchen', 'aria-label': 'Übung suchen', value: state.search,
@@ -39,7 +40,7 @@ function exerciseBrowser(exercises, { state, onpick, showHidden = false, footer 
     oninput: (event) => { state.search = event.target.value; draw(); },
   });
   draw();
-  return [input, filters, list];
+  return { elements: [input, filters, list], draw };
 }
 
 export async function renderExercises(root) {
@@ -47,14 +48,28 @@ export async function renderExercises(root) {
     get filter() { return filter; }, set filter(value) { filter = value; },
     get search() { return search; }, set search(value) { search = value; },
   };
-  const exercises = await listExercises();
+  const open = safely(async (exercise) => {
+    const action = await showTechnique(exercise, exercise.name, (close) => button('Übung anpassen', () => close('edit'), 'quiet'));
+    if (action === 'edit' && await adjustExercise(exercise)) browser.draw(await listExercises());
+  });
+  const create = safely(async () => {
+    if (!(await createExercise())) return;
+    toast('Gespeichert');
+    browser.draw(await listExercises());
+  });
+  const browser = exerciseBrowser(await listExercises(), {
+    state, showHidden: true,
+    toRow: (e) => row(e.name, subtitle(e), () => open(e), { leading: exerciseThumb(e, { lazy: true }) }),
+  });
   root.replaceChildren(
     header('Übungen'),
-    ...exerciseBrowser(exercises, { state, showHidden: true, onpick: (e) => `#/uebungen/${e.id}` }),
-    h('div', { class: 'bottom-action' }, button('Eigene Übung anlegen', () => { location.hash = '#/uebungen/neu'; }, 'primary')));
+    ...browser.elements,
+    h('div', { class: 'bottom-action' }, button('Eigene Übung anlegen', create, 'primary')));
 }
 
+// Bei mitgelieferten Übungen stehen Gerät und Muskeln fest. Bei eigenen sind Muskeln freiwillig und zugeklappt.
 function exerciseForm(exercise, onsaved) {
+  const own = !exercise || exercise.custom;
   const draft = { name: '', equipment: 'maschine', primary: [], secondary: [], step: 2.5, ...exercise };
   const error = h('p', { class: 'field-error', 'aria-live': 'polite' });
   const name = h('input', {
@@ -72,63 +87,57 @@ function exerciseForm(exercise, onsaved) {
         onclick: () => {
           draft[key] = draft[key].includes(id) ? draft[key].filter((m) => m !== id) : [...draft[key], id];
           draft[other] = draft[other].filter((m) => m !== id);
-          error.textContent = '';
           drawMuscles();
         },
       }, muscle.name)));
     muscles.replaceChildren(
       h('h3', {}, 'Hauptmuskeln'), picker('primary', 'secondary'),
-      h('h3', {}, 'Arbeitet auch mit'), picker('secondary', 'primary'));
+      h('h3', {}, 'Hilfsmuskeln'), picker('secondary', 'primary'));
   };
-  drawMuscles();
+  if (own) drawMuscles();
 
   const save = safely(async () => {
     draft.name = draft.name.trim();
     if (!draft.name) { error.textContent = 'Bitte gib einen Namen ein.'; return; }
-    if (!draft.primary.length) { error.textContent = 'Bitte wähle mindestens einen Hauptmuskel.'; return; }
     draft.type = draft.equipment === 'koerper' ? 'bodyweight' : 'weight';
     onsaved(await saveExercise(draft));
   });
 
   return [
     h('label', { class: 'field' }, 'Name', name),
-    h('label', { class: 'field' }, 'Gerät', equipment),
-    muscles,
+    own && h('label', { class: 'field' }, 'Gerät', equipment),
     h('h3', {}, 'Plus und Minus ändern das Gewicht um'),
     stepper({ label: 'Schritt', value: draft.step, unit: 'kg', step: 0.25, min: 0.25, max: 50, format: formatNumber, onchange: (v) => { draft.step = v; } }),
+    own && h('details', { class: 'more' }, h('summary', {}, 'Muskeln angeben (freiwillig)'), muscles),
     error,
     button('Speichern', save, 'primary'),
   ];
 }
 
-export async function renderExercise(root, id) {
-  const isNew = id === 'neu';
-  const exercise = isNew ? undefined : await getExercise(id);
-  if (!isNew && !exercise) { location.replace('#/uebungen'); return; }
-  const toggleHidden = safely(async () => {
-    if (!exercise.archived && !(await confirmSheet('Übung ausblenden?',
-      'Sie verschwindet aus der Auswahl. Deine Trainings und Pläne mit dieser Übung bleiben erhalten.', 'Ausblenden'))) return;
-    await saveExercise({ ...exercise, archived: !exercise.archived });
-    toast(exercise.archived ? 'Übung wieder eingeblendet' : 'Übung ausgeblendet');
-    location.hash = '#/uebungen';
-  });
-  root.replaceChildren(
-    header(isNew ? 'Eigene Übung' : exercise.name, { back: '#/uebungen' }),
-    exercise ? button('Technik ansehen', () => showTechnique(exercise)) : '',
-    h('div', { class: 'form' },
-      exerciseForm(exercise, () => { toast('Gespeichert'); location.hash = '#/uebungen'; }),
-      exercise && button(exercise.archived ? 'Wieder einblenden' : 'Übung ausblenden', toggleHidden, 'quiet')));
+const createExercise = () =>
+  openSheet('Eigene Übung', (close) => h('div', { class: 'form' }, exerciseForm(undefined, close)), { tall: true });
+
+// Fenster zum Umbenennen, Einstellen und Ausblenden. Liefert true, wenn sich etwas geändert hat.
+async function adjustExercise(exercise) {
+  const result = await openSheet('Übung anpassen', (close) => h('div', { class: 'form' },
+    exerciseForm(exercise, close),
+    button(exercise.archived ? 'Wieder einblenden' : 'Übung ausblenden', () => close('toggle'), 'quiet')));
+  if (!result) return false;
+  if (result !== 'toggle') { toast('Gespeichert'); return true; }
+  if (!exercise.archived && !(await confirmSheet('Übung ausblenden?',
+    'Sie verschwindet aus der Auswahl. Deine Trainings und Pläne mit dieser Übung bleiben erhalten.', 'Ausblenden'))) return false;
+  await saveExercise({ ...exercise, archived: !exercise.archived });
+  toast(exercise.archived ? 'Übung wieder eingeblendet' : 'Übung ausgeblendet');
+  return true;
 }
 
-// Fenster zum Auswählen einer Übung. Liefert die Übung oder undefined.
+// Fenster zum Auswählen einer Übung. Liefert die Übung oder undefined. Das Bild öffnet die Technik darüber.
 export async function pickExercise(title = 'Übung auswählen') {
   const exercises = await listExercises();
-  const state = { filter: ALL, search: '' };
   const picked = await openSheet(title, (close) => exerciseBrowser(exercises, {
-    state,
-    onpick: (exercise) => () => close(exercise),
+    state: { filter: ALL, search: '' },
+    toRow: (e) => withTechnique(e, e.name, row(e.name, subtitle(e), () => close(e))),
     footer: button('Eigene Übung anlegen', () => close('neu')),
-  }), { tall: true });
-  if (picked !== 'neu') return picked;
-  return openSheet('Eigene Übung', (close) => h('div', { class: 'form' }, exerciseForm(undefined, close)), { tall: true });
+  }).elements, { tall: true });
+  return picked === 'neu' ? createExercise() : picked;
 }

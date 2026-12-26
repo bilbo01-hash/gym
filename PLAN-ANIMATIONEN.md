@@ -53,7 +53,8 @@ Laut Animationsprojekt hat noch kein Trainer und keine medizinische Fachperson d
 ## Technische Lösung
 
 - **Zuordnung im Code** (neue Datei, z. B. `js/media.js`): Übungs-ID → Animation, deutsche Anleitung, Tipps.
-  Keine Migration, die Datenbank bleibt bei Version 1. `js/catalog.js` bleibt unverändert.
+  Keine Migration, die Datenbank bleibt bei Version 1. `js/catalog.js` bleibt unverändert
+  (seit 1.3.0 sind dort einige Muskelangaben nach beiden Quellen berichtigt).
 - **Muskeln:** Für „Technik“ und Körperfigur gelten die Angaben aus unserem Katalog (`primary`, `secondary`).
   Das funktioniert auch bei eigenen Übungen. Die Animation weicht davon teils ab (siehe „Offene Punkte“).
 - **Eigene Übungen:** Körperfigur als Platzhalter, kein Video.

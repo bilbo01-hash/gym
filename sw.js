@@ -32,7 +32,7 @@ const CLIPS = [
   'hip-abduction-machine', 'standing-calf-raise-machine', 'seated-calf-raise', 'kneeling-cable-crunch',
   'ab-crunch-machine', 'hanging-leg-raise',
 ];
-const MEDIA = CLIPS.flatMap((clip) => [`media/${clip}.mp4`, `media/${clip}.webp`]);
+const MEDIA = CLIPS.flatMap((clip) => [`media/${clip}.mp4`, `media/${clip}.webp`, `media/${clip}-klein.webp`]);
 
 async function load(file) {
   const response = await fetch(`${file}?v=${self.APP_VERSION}`, { cache: 'reload' });

@@ -4,7 +4,7 @@ import { activeWorkout, seed } from './store.js';
 import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer } from './timer.js';
 import { button, closeSheets, h, icon, reportError } from './ui.js';
 import { initUpdates } from './update.js';
-import { renderExercise, renderExercises } from './views/exercises.js';
+import { renderExercises } from './views/exercises.js';
 import { renderHistory, renderHistoryEntry } from './views/history.js';
 import { renderHome } from './views/home.js';
 import { renderDay, renderPlan, renderPlans } from './views/plans.js';
@@ -27,7 +27,7 @@ const ROUTES = {
   workout: [renderWorkout],
   plaene: [renderPlans, renderPlan, renderDay],
   verlauf: [renderHistory, renderHistoryEntry],
-  uebungen: [renderExercises, renderExercise],
+  uebungen: [renderExercises],
   einstellungen: [renderSettings],
 };
 

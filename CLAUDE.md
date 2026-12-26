@@ -26,6 +26,7 @@ Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und
 ## Veröffentlichen
 
 1. Neue Dateien in `FILES` in `sw.js` eintragen, neue Animationen in `CLIPS`.
+   Zu neuen Animationen gehören kleine Vorschaubilder: `powershell -ExecutionPolicy Bypass -File tools/vorschaubilder.ps1`.
 2. Tests ausführen (siehe unten).
 3. Version in `version.js` erhöhen. Ohne neue Version bekommen installierte Apps kein Update.
 4. Committen und pushen. Veröffentlicht wird nur mit OK des Besitzers.
@@ -53,8 +54,14 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   Vom Besitzer auf dem iPhone getestet: „Alles passt“ (Prüfliste in `PLAN-ANIMATIONEN.md`).
 - **Version 1.2.0:** Animationen und Anleitungen für alle 51 Übungen. Am PC getestet: jede Übung angesehen, offline,
   Update von 1.1.0 mitten im Training, Export und Import. Welche Version online ist, zeigt `version.js` unter der App-Adresse.
+- **Version 1.3.0:** Vorschaubilder im Tab „Übungen“, in der Übungsauswahl und im Plan, von dort geht es zur Technik.
+  Muskeln sind fest eingetragen, die Muskelauswahl ist weg. Am PC getestet (iPhone-Größe, offline, Update von 1.2.0
+  mitten im Training). Auf dem iPhone noch nicht geprüft.
 
 ## Offene Punkte
+
+- Übungen stehen noch ohne Bild da: Startseite (Karte „Als Nächstes dran“, Tageskarten), Tageskarten im Plan,
+  Übersicht „Übung 1 von 5“ und Taste „Weiter“ im Training, Trainings im Verlauf. Der Besitzer entscheidet, ob das bleibt.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
@@ -79,7 +86,10 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Zuordnung | Im Code über feste Übungs-IDs, nicht in der Datenbank | Keine Migration, Nutzerdaten bleiben unberührt |
 | Blaue Muskeln | CSS-Mischmodus `hue`, sonst Originalfarben | `hue-rotate` färbt auch die graue Figur |
 | Pause im Training | Animation wird während der Pause flacher | Name und Sätze bleiben neben der Zeitanzeige sichtbar |
-| Muskelangaben | Es gilt unser Katalog, nicht die Einfärbung der Animation | Funktioniert auch bei eigenen Übungen |
+| Muskelangaben | Es gilt unser Katalog, nicht die Einfärbung der Animation. Beim Lesen überschreibt er gespeicherte Angaben (`js/store.js`) | Berichtigungen wirken sofort, ohne Migration |
+| Muskelauswahl | Bei mitgelieferten Übungen keine, bei eigenen freiwillig und zugeklappt | Wunsch des Besitzers: aufgeräumter, Muskeln recherchiert Claude |
+| Muskelquellen | Im Katalog steht jeder Muskel, den RepDB und `free-exercise-3d` übereinstimmend nennen, soweit die App ihn kennt | Nachvollziehbar statt geschätzt |
+| Bilder in Listen | Kleine, fest blau gefärbte Standbilder `media/*-klein.webp`, beim Scrollen nachgeladen | Volle Größe und Mischmodus kosten in langen Listen Speicher und Tempo |
 
 ## Projektaufbau
 
@@ -95,8 +105,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation und Fenster „Technik“)
-- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung und Symbole, `icons/` App-Symbole
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“)
+- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
 ## Datenmodell (Version 1)

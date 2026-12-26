@@ -54,5 +54,4 @@ export function formatSet(set, exercise) {
 }
 
 export const formatRange = (item) => (item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`);
-export const formatTarget = (item) =>
-  `${plural(item.sets, 'Satz', 'Sätze')}, ${formatRange(item)} Wdh., ${formatDuration(item.restSec)} min Pause`;
+export const formatTarget = (item) => `${item.sets} × ${formatRange(item)} · ${formatDuration(item.restSec)} min Pause`;
