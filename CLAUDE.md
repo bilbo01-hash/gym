@@ -74,7 +74,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   Am PC mit nachgestellten Abständen geprüft. Veröffentlicht am 26.12.2026, die Wirkung auf dem iPhone ist noch nicht bestätigt.
 
 - **Version 1.8.0:** Neues schwarz-blaues Design, Schritt 1 von 3: zentrale Werte, Schrift, Bausteine, Menüleiste, neue Animationen, Startseite,
-  Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Wartet auf den Test des Besitzers.
+  Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Neues Design (in Arbeit)
 
