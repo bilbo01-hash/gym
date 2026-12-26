@@ -4,6 +4,7 @@ import { activeWorkout, seed } from './store.js';
 import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer } from './timer.js';
 import { button, closeSheets, h, icon, reportError } from './ui.js';
 import { initUpdates } from './update.js';
+import { renderCoach } from './views/coach.js';
 import { renderExercises } from './views/exercises.js';
 import { renderHistory, renderHistoryEntry } from './views/history.js';
 import { renderHome } from './views/home.js';
@@ -26,10 +27,13 @@ const ROUTES = {
   training: [renderHome],
   workout: [renderWorkout],
   plaene: [renderPlans, renderPlan, renderDay],
+  coach: [undefined, renderCoach],
   verlauf: [renderHistory, renderHistoryEntry],
   uebungen: [renderExercises],
   einstellungen: [renderSettings],
 };
+
+const PARENT = { coach: 'plaene' }; // gehört zu diesem Tab
 
 let cleanup = null;
 let navigation = 0;
@@ -44,7 +48,7 @@ async function navigate() {
   cleanup = null;
   document.body.classList.toggle('in-workout', name === 'workout');
   tabs.replaceChildren(...TABS.map(([id, label, symbol]) =>
-    h('a', { href: `#/${id}`, 'aria-current': id === name ? 'page' : null }, icon(symbol), h('span', {}, label))));
+    h('a', { href: `#/${id}`, 'aria-current': id === (PARENT[name] ?? name) ? 'page' : null }, icon(symbol), h('span', {}, label))));
   // Jede Ansicht zeichnet in ihren eigenen Rahmen, damit eine langsame alte keine neue überschreibt.
   const page = h('div', { class: 'page' });
   try {

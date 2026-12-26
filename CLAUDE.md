@@ -16,12 +16,13 @@ Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und
    - Der Datenbankname `gym-app` bleibt für immer gleich. Die Web-Adresse auch: An ihr hängen die Daten.
 2. **Jeder Satz ist ein eigener Datensatz** und wird sofort gespeichert. Erfolg erst zeigen, wenn die Datenbank bestätigt hat.
 3. **Übungs-IDs im Katalog nie ändern oder wiederverwenden.** Neue Übungen anhängen und `CATALOG_VERSION` erhöhen.
-   Jede neue Übung braucht auch einen Eintrag in `js/media.js` (wird von `tests/` geprüft).
+   Jede neue Übung braucht auch einen Eintrag in `js/media.js` und eine Bewegungsart in `js/coach-rules.js` (beides wird von `tests/` geprüft).
 4. Trainings enthalten eine Kopie des Plantags. Planänderungen ändern den Verlauf nie.
 5. Oberfläche: große Tasten (mindestens 44 px, wichtige 52 px und mehr), wichtige Aktionen unten, dunkel, wenig Tippen.
 6. Texte immer über `h()` einsetzen, nie Nutzertext als HTML.
 7. Jeden funktionierenden Stand in Git sichern.
 8. Dateien in `media/` nie unter gleichem Namen austauschen: Installierte Apps laden sie nur einmal. Neue Fassung, neuer Name.
+9. Der Coach arbeitet nur mit festen Regeln und ändert nie etwas ohne Bestätigung. Grenzwerte stehen nur in `js/coach-rules.js`.
 
 ## Veröffentlichen
 
@@ -59,10 +60,13 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   mitten im Training). Auf dem iPhone noch nicht geprüft.
 - **Version 1.3.1:** Vorschaubilder auch im Verlauf und in der Übersicht „Übung 1 von 5“. Startseite, Tageskarten und
   die Taste „Weiter“ bleiben bewusst ohne Übungsbilder.
+- **Version 1.4.0:** Coach Teil A, „Plan prüfen“: Sätze pro Muskel, Dauer, Hinweise mit Vorschlägen, Übernehmen, Ignorieren,
+  Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Noch nicht veröffentlicht, vom Besitzer noch nicht ausprobiert.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
+- **Coach Teil B („Plan erstellen“) erst nach OK des Besitzers zu Teil A bauen.** Plan dafür im Abschnitt „Coach“.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
@@ -91,6 +95,11 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Muskelauswahl | Bei mitgelieferten Übungen keine, bei eigenen freiwillig und zugeklappt | Wunsch des Besitzers: aufgeräumter, Muskeln recherchiert Claude |
 | Muskelquellen | Im Katalog steht jeder Muskel, den RepDB und `free-exercise-3d` übereinstimmend nennen, soweit die App ihn kennt | Nachvollziehbar statt geschätzt |
 | Bilder in Listen | Kleine, fest blau gefärbte Standbilder `media/*-klein.webp`, beim Scrollen nachgeladen | Volle Größe und Mischmodus kosten in langen Listen Speicher und Tempo |
+| Coach: Zählweise | Hauptmuskel 1, Hilfsmuskel 0,5. Je Muskelgruppe zählt nur der höchste Anteil einer Übung | Sonst zählte ein Satz Rudern doppelt für den Rücken |
+| Coach: unterer Rücken | Eigener Wert ohne Sollbereich, wie Unterarme und Innenseite Oberschenkel | Kreuzheben ließe den Rücken sonst besser aussehen |
+| Coach: Häufigkeit | Einheiten pro Woche ÷ Tage mit Übungen, Wochentage ändern daran nichts | Die App geht die Tage im Kreis durch |
+| Coach: „kein Bankdrücken“ | Alle vier Varianten (Langhantel, Kurzhantel, flach, schräg) werden nie vorgeschlagen, änderbar | Wunsch des Besitzers |
+| Coach: Speicherort | Wünsche und Ignoriertes in `meta`, Wochentage als `weekdays` am Plantag | Keine Migration nötig |
 
 ## Projektaufbau
 
@@ -99,6 +108,9 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/db.js` Datenbank, Migrationen, automatische Sicherungen
 - `js/store.js` Fachlogik (Pläne, Trainings, Sätze, Vorschläge)
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
+- `js/coach-rules.js` alle Regeln, Grenzwerte, Muskelgruppen, Bewegungsarten und Standardwünsche des Coachs
+- `js/coach.js` Berechnung: prüfen, Vorschläge suchen und vergleichen, Texte dazu (ohne Datenbank und Oberfläche)
+- `js/coach-store.js` Wünsche, Ignorieren, Übernehmen, Rückgängig
 - `js/media.js` Übungs-ID → Animation, Anleitung, Tipps; `media/` Videos und Vorschaubilder
 - `js/body.js` eigene Körperfigur (SVG) mit Haupt- und Hilfsmuskeln
 - `js/range.js` Teilstücke von Videos für Safari, wird nur von `sw.js` geladen
@@ -106,7 +118,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“)
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
@@ -117,17 +129,36 @@ Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
 - `exercises`: `id`, `name`, `equipment`, `primary[]` und `secondary[]` (Haupt- und Hilfsmuskeln),
   `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`
 - `plans`: `id`, `name`, `active`, `sessionsPerWeek`, `days[]` mit `items[]`
-  (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`)
+  (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`), je Tag freiwillig `weekdays[]` (1 = Montag bis 7 = Sonntag)
 - `goals`: `validFrom`, `sessionsPerWeek`, `planId`: ab wann welches Wochenziel galt (für Wochen-Streaks)
 - `workouts`: `status` (active/done), `startedAt`, `finishedAt`, `localDate`, `planId`, `planName`, `dayId`, `dayName`,
   `items[]` (Kopie des Plantags mit Übungsnamen), `currentItem`. Nie zwei aktive Trainings gleichzeitig.
 - `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
   `targetRepMin`, `targetRepMax`, `completedAt`
-- `meta`: Schlüssel und Wert: `settings`, `timer`, `lastExportAt`, `catalogVersion`
+- `meta`: Schlüssel und Wert: `settings`, `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
+  `coachUndo` (bleibt wie `timer` und `lastExportAt` auf dem Gerät, steht nicht in der Exportdatei)
 - Dazu `createdAt` und `updatedAt`, wo sinnvoll. Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
 - Exportdatei: `app`, `schemaVersion`, `appVersion`, `exportedAt`, `data` (alle Stores)
 
+## Coach
+
+Teil A („Plan prüfen“) ist gebaut. So arbeitet er: `analyse` findet Probleme mit Rang und Punktzahl. `suggest` rechnet für ein Problem
+alle passenden Änderungen komplett durch und nimmt die beste. Verworfen wird alles, was den Plan insgesamt nicht verbessert oder ein
+gleich wichtiges oder wichtigeres Problem auslöst. Übungen ohne Muskelangabe werden erfragt, nie geschätzt.
+
+Teil B („Plan erstellen“), noch nicht gebaut, mit dem Besitzer abgestimmt:
+- Wünsche zum Antippen: Tage pro Woche (2–5), Dauer, Schwerpunkte, weniger wichtige Muskeln, Sätze und Wiederholungen, Pause, Geräte, Ausschlüsse.
+  Standard: 3 Tage, 60–80 min, 4 × 6–8, 2:30 Pause, Schwerpunkt Arme, Schultern und Brust, Beine weniger wichtig. Bauch ist normal wichtig.
+- Grundgerüst, wenn Beine weniger wichtig sind: 2 Tage Ganzkörper mit wenig Beinen; 3 Tage 2× Oberkörper, 1× Beine;
+  4 Tage Drücken, Beine, Ziehen, Arme und Schultern; 5 Tage Drücken, Ziehen, Beine, Oberkörper, Arme und Schultern.
+- Sonst: 2 und 3 Tage Ganzkörper; 4 Tage 2× Oberkörper, 2× Unterkörper; 5 Tage Drücken, Ziehen, Beine, Oberkörper, Unterkörper. Die Wahl kurz begründen.
+- Erst große Übungen (`compound`), dann kleine für die Schwerpunkte, bis die Zeit voll ist. Favoriten bevorzugen (neuer Stern an den Übungen).
+- Entwurf mit Teil A prüfen und verbessern. Jede Übung lässt sich gegen eine ähnliche tauschen. Erst danach speichern, immer als neuer Plan.
+- Passen die Wünsche nicht zusammen, das klar sagen und einen Kompromiss vorschlagen.
+- Pflichttest: Für alle Tage und Dauern werden die Ausschlüsse eingehalten.
+
 ## Später (noch nicht bauen)
 
-Fortschrittskurven und Bestwerte, Wochen-Streaks (keine Tages-Streaks),
-regelbasierte Planbewertung (Sätze pro Muskel und Woche, Hinweis zur Gewichtssteigerung).
+Coach: Auswertung der echten Trainings (`countSets` in `js/coach.js` ist dafür vorbereitet) und Export des Plans als Text für eine KI.
+
+Fortschrittskurven und Bestwerte, Wochen-Streaks (keine Tages-Streaks), Hinweis zur Gewichtssteigerung.

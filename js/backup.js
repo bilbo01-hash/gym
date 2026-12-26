@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { getMeta, localDate, seed, setMeta } from './store.js';
 
 const APP = 'gym-app';
-const LOCAL_META = ['timer', 'lastExportAt']; // gehört zum Gerät, nicht in die Datei
+const LOCAL_META = ['timer', 'lastExportAt', 'coachUndo']; // gehört zum Gerät, nicht in die Datei
 
 // Hebt ältere Dateien auf das heutige Datenformat. Eintrag n: von Version n+1 auf n+2.
 // Muss zu db.MIGRATIONS passen (eine Umwandlung weniger als Migrationen).

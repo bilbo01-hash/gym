@@ -67,6 +67,28 @@ export async function renderExercises(root) {
     h('div', { class: 'bottom-action' }, button('Eigene Übung anlegen', create, 'primary')));
 }
 
+// Auswahl der Haupt- und Hilfsmuskeln. Ändert draft.primary und draft.secondary.
+export function musclePicker(draft, onchange = () => {}) {
+  const box = h('div');
+  const draw = () => {
+    const picker = (key, other) => h('div', { class: 'chips wrap' }, Object.entries(MUSCLES).map(([id, muscle]) =>
+      h('button', {
+        type: 'button', class: 'chip', 'aria-pressed': String(draft[key].includes(id)),
+        onclick: () => {
+          draft[key] = draft[key].includes(id) ? draft[key].filter((m) => m !== id) : [...draft[key], id];
+          draft[other] = draft[other].filter((m) => m !== id);
+          draw();
+          onchange();
+        },
+      }, muscle.name)));
+    box.replaceChildren(
+      h('h3', {}, 'Hauptmuskeln'), picker('primary', 'secondary'),
+      h('h3', {}, 'Hilfsmuskeln'), picker('secondary', 'primary'));
+  };
+  draw();
+  return box;
+}
+
 // Bei mitgelieferten Übungen stehen Gerät und Muskeln fest. Bei eigenen sind Muskeln freiwillig und zugeklappt.
 function exerciseForm(exercise, onsaved) {
   const own = !exercise || exercise.custom;
@@ -79,22 +101,7 @@ function exerciseForm(exercise, onsaved) {
   const equipment = h('select', { onchange: () => { draft.equipment = equipment.value; } },
     Object.entries(EQUIPMENT).map(([value, label]) => h('option', { value, selected: value === draft.equipment }, label)));
 
-  const muscles = h('div');
-  const drawMuscles = () => {
-    const picker = (key, other) => h('div', { class: 'chips wrap' }, Object.entries(MUSCLES).map(([id, muscle]) =>
-      h('button', {
-        type: 'button', class: 'chip', 'aria-pressed': String(draft[key].includes(id)),
-        onclick: () => {
-          draft[key] = draft[key].includes(id) ? draft[key].filter((m) => m !== id) : [...draft[key], id];
-          draft[other] = draft[other].filter((m) => m !== id);
-          drawMuscles();
-        },
-      }, muscle.name)));
-    muscles.replaceChildren(
-      h('h3', {}, 'Hauptmuskeln'), picker('primary', 'secondary'),
-      h('h3', {}, 'Hilfsmuskeln'), picker('secondary', 'primary'));
-  };
-  if (own) drawMuscles();
+  const muscles = own ? musclePicker(draft) : null;
 
   const save = safely(async () => {
     draft.name = draft.name.trim();

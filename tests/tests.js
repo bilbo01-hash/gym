@@ -2,6 +2,9 @@
 import * as backup from '../js/backup.js';
 import { bodyFigure, dayMuscles, drawnMuscles } from '../js/body.js';
 import { CATALOG, MUSCLES, samplePlan } from '../js/catalog.js';
+import * as coach from '../js/coach.js';
+import * as rules from '../js/coach-rules.js';
+import * as coachStore from '../js/coach-store.js';
 import * as db from '../js/db.js';
 import { formatDuration, parseDuration, parseNumber } from '../js/format.js';
 import { mediaFor, mediaIds } from '../js/media.js';
@@ -350,6 +353,252 @@ test('Vorschaubild: Standbild lädt nach, sonst Körperfigur', () => {
   for (const e of [undefined, { id: store.newId(), name: 'x', primary: [], secondary: [] }]) {
     equal(exerciseThumb(e).querySelectorAll('svg.body-figure').length, 1);
   }
+});
+
+// ---- Coach ----
+
+const known = new Map(CATALOG.map((e) => [e.id, e]));
+const wish = (changes = {}) => ({ ...rules.DEFAULT_WISHES, ...changes });
+// planOf([['curls_kh', 8], 'latzug'], …): je Liste ein Tag. Ohne Angabe 4 Sätze, 2:30 Pause.
+const planOf = (days, extra = {}) => ({
+  id: 'p', name: 'P', active: true, sessionsPerWeek: days.length,
+  days: days.map((items, d) => ({
+    id: `t${d}`, name: `Tag ${d + 1}`,
+    items: items.map((entry, i) => {
+      const [exerciseId, sets = 4, restSec = 150] = [entry].flat();
+      return { id: `t${d}i${i}`, exerciseId, sets, repMin: 6, repMax: 8, restSec };
+    }),
+  })),
+  ...extra,
+});
+const check = (days, { wishes = wish(), exercises = known, ...extra } = {}) => coach.analyse(planOf(days, extra), exercises, wishes);
+const kinds = (result) => result.problems.map((p) => p.kind);
+
+test('Coach: 8 Sätze Curls und 8 Sätze Latzug sind 12 Sätze Bizeps', () => {
+  const { areas } = check([[['curls_kh', 8], ['latzug', 8]]]);
+  equal([areas.bizeps.sets, areas.bizeps.status], [12, 'passt']);
+  equal(areas.ruecken.sets, 8, 'Latissimus und oberer Rücken zählen nur einmal');
+});
+
+test('Coach: 6 Übungen mit 4 Sätzen und 2:30 Pause dauern 76 Minuten', () => {
+  const day = ['brustpresse', 'latzug', 'schulterdruecken_kh', 'rudern_kabel', 'seitheben', 'curls_kh'];
+  equal(check([day]).days[0].minutes, 76);
+  equal(coach.minutesOf([]), 0);
+});
+
+test('Coach: Grenzen von wenig, knapp, passt und viel', () => {
+  equal([0, 5.5, 6, 9.5, 10, 20, 20.5].map(rules.statusOf), ['wenig', 'wenig', 'knapp', 'knapp', 'passt', 'passt', 'viel']);
+});
+
+test('Coach: Tage zählen so oft, wie sie pro Woche dran sind', () => {
+  equal(check([['wadenheben_stehend']], { sessionsPerWeek: 3 }).areas.waden.sets, 12);
+  equal(check([['wadenheben_stehend'], ['brustpresse']], { sessionsPerWeek: 3 }).areas.waden.sets, 6);
+  equal(check([['wadenheben_stehend'], []], { sessionsPerWeek: 2 }).areas.waden.sets, 8, 'leere Tage werden nicht trainiert');
+});
+
+test('Coach: Regeln passen zum Katalog', () => {
+  const ids = Object.values(rules.MOVEMENTS).flatMap((m) => m.ids);
+  equal([...ids].sort(), CATALOG.map((e) => e.id).sort(), 'jede Übung hat genau eine Bewegungsart');
+  const muscles = Object.values({ ...rules.AREAS, ...rules.OTHER_AREAS }).flatMap((a) => a.muscles);
+  equal([...muscles].sort(), Object.keys(MUSCLES).sort(), 'jeder Muskel gehört zu genau einer Gruppe');
+  for (const id of rules.DEFAULT_WISHES.excluded) if (!known.has(id)) throw new Error(id);
+  for (const id of [...rules.DEFAULT_WISHES.focus, ...rules.DEFAULT_WISHES.minor]) if (!rules.AREAS[id]) throw new Error(id);
+});
+
+test('Coach: erkennt die einzelnen Probleme', () => {
+  const has = (kind, days, extra) => equal(kinds(check(days, extra)).includes(kind), true, kind);
+  const not = (kind, days, extra) => equal(kinds(check(days, extra)).includes(kind), false, `nicht ${kind}`);
+  const six = ['brustpresse', 'latzug', 'seitheben', 'curls_kh', 'trizepsdruecken', 'crunch_maschine'];
+  not('dauer', [six]);
+  has('dauer', [[...six, 'beinpresse']]);
+  has('gleiche_uebung', [['latzug', 'latzug_eng']]);
+  not('gleiche_uebung', [['latzug'], ['latzug_eng']]);
+  has('verhaeltnis', [['brustpresse', 'butterfly']]);
+  not('verhaeltnis', [['brustpresse', 'latzug']]);
+  has('zu_viel', [[['brustpresse', 11]]]);
+  not('zu_viel', [[['brustpresse', 10]]]);
+  has('zu_viel', [[['brustpresse', 7]], [['butterfly', 7]], [['brustpresse', 7]]]);
+  // Beine sind weniger wichtig: gleicher Wert, sanfterer Hinweis
+  const legs = check([['brustpresse']]);
+  equal([legs.areas.waden.status, legs.problems.find((p) => p.area === 'waden').kind], ['wenig', 'unwichtig_wenig']);
+  equal(check([['brustpresse']], { wishes: wish({ minor: [] }) }).problems.find((p) => p.area === 'waden').kind, 'muskel_wenig');
+});
+
+test('Coach: zwei Tage hintereinander nur mit Wochentagen, auch von Sonntag auf Montag', () => {
+  const days = (a, b) => {
+    const plan = planOf([['brustpresse'], ['butterfly']]);
+    if (a) plan.days[0].weekdays = a;
+    if (b) plan.days[1].weekdays = b;
+    return coach.analyse(plan, known, wish()).problems.filter((p) => p.kind === 'tage_hintereinander').length;
+  };
+  equal([days(), days([1], [3]), days([1], [2]), days([7], [1]), days([1], [7]), days([4, 5])], [0, 0, 1, 1, 1, 1]);
+});
+
+test('Coach: Hinweise stehen nach Wichtigkeit und lassen sich ignorieren', () => {
+  const result = check([['latzug', 'latzug_eng'], ['beinpresse']]);
+  const ranks = result.problems.map((p) => p.rank);
+  equal(ranks, [...ranks].sort((a, b) => a - b));
+  const [first] = result.problems;
+  equal(coach.hintsOf(result, { [first.key]: first.score }).open.includes(first), false, 'ignoriert');
+  equal(coach.hintsOf(result, { [first.key]: first.score - 1 }).open.includes(first), true, 'schlimmer geworden');
+});
+
+test('Coach: fehlende Muskelangaben werden erfragt, nicht geraten', () => {
+  const exercises = new Map([...known, ['eigen', { id: 'eigen', name: 'Eigene', custom: true, primary: [], secondary: [] }]]);
+  const open = check([['eigen', 'latzug', 'latzug_eng']], { exercises });
+  equal(open.missing, ['eigen']);
+  equal([...new Set(coach.hintsOf(open).open.map((p) => p.kind))], ['gleiche_uebung'], 'keine Aussagen zu fehlenden Sätzen');
+  const skipped = check([['eigen']], { exercises, wishes: wish({ uncounted: ['eigen'] }) });
+  equal([skipped.missing, skipped.uncounted], [[], ['eigen']]);
+  for (const p of open.problems) {
+    const best = coach.suggest(p, planOf([['eigen', 'latzug', 'latzug_eng']]), exercises, wish());
+    if (JSON.stringify(best?.change ?? '').includes('"exerciseId":"eigen"')) throw new Error('schlägt Übung ohne Muskeln vor');
+  }
+});
+
+test('Coach: Beispielplan bekommt Bauch als ersten Hinweis und einen brauchbaren Vorschlag', () => {
+  const plan = samplePlan();
+  const result = coach.analyse(plan, known, wish());
+  equal(Object.fromEntries(Object.entries(result.areas).map(([id, a]) => [id, a.sets])), {
+    brust: 8, ruecken: 16, schulter_vorn: 8, schulter_seite: 8, schulter_hinten: 6, bizeps: 12, trizeps: 10,
+    bauch: 0, bein_vorn: 8, bein_hinten: 10, po: 8, waden: 6,
+  });
+  equal(result.days.map((d) => d.minutes), [69, 61, 65]);
+  equal(result.problems[0].key, 'muskel:bauch');
+  const best = coach.suggest(result.problems[0], plan, known, wish());
+  equal([best.change.type, best.after.areas.bauch.sets], ['add', 4]);
+  equal(coach.compare(result, best.after).areas.map((a) => a.id), ['bauch']);
+});
+
+// Einfacher Zufall mit festem Startwert, damit Fehler wiederholbar sind
+const random = (seed) => () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
+
+test('Coach: kein Vorschlag schadet an anderer Stelle (200 zufällige Pläne)', () => {
+  const next = random(7);
+  const pick = (list) => list[Math.floor(next() * list.length)];
+  let suggestions = 0;
+  for (let n = 0; n < 200; n++) {
+    const days = Array.from({ length: 1 + Math.floor(next() * 5) }, () =>
+      Array.from({ length: Math.floor(next() * 9) }, () => [pick(CATALOG).id, 1 + Math.floor(next() * 8), pick([60, 120, 150, 180])]));
+    const plan = planOf(days, { sessionsPerWeek: 1 + Math.floor(next() * 6) });
+    for (const day of plan.days) if (next() < 0.5) day.weekdays = [1 + Math.floor(next() * 7)];
+    const wishes = wish({ maxMinutes: pick([45, 60, 80, 100]), minor: pick([[], rules.DEFAULT_WISHES.minor]) });
+    const untouched = JSON.stringify(plan);
+    const before = coach.analyse(plan, known, wishes);
+    const old = new Map(before.problems.map((p) => [p.key, p]));
+    for (const problem of before.problems) {
+      const text = coach.describeProblem(problem, before, wishes);
+      if (/undefined|NaN|null/.test(Object.values(text).join())) throw new Error(JSON.stringify(text));
+      const best = coach.suggest(problem, plan, known, wishes, before);
+      if (!best) continue;
+      suggestions++;
+      const where = `Plan ${n}, ${problem.key}, ${JSON.stringify(best.change)}`;
+      if (/undefined|NaN/.test(coach.describeChange(best.change, plan, known))) throw new Error(where);
+      const after = coach.analyse(best.plan, known, wishes);
+      equal(after.total < before.total, true, `insgesamt besser: ${where}`);
+      const target = after.problems.find((p) => p.key === problem.key);
+      equal(!target || target.score < problem.score, true, `hilft: ${where}`);
+      for (const p of after.problems) {
+        const worse = p.score > (old.get(p.key)?.score ?? 0) + 1e-6;
+        if (worse && p.rank <= Math.max(5, problem.rank)) throw new Error(`verschlimmert ${p.key}: ${where}`);
+        if (p.kind === 'gleiche_uebung' && worse) throw new Error(`fast gleiche Übung: ${where}`);
+      }
+      const added = best.change.exerciseId ?? best.change.item?.exerciseId;
+      if (added && wishes.excluded.includes(added)) throw new Error(`ausgeschlossen: ${where}`);
+      const { sets } = best.change.item ?? best.change;
+      if (best.change.type !== 'swap' && sets !== undefined && (sets < 2 || (sets > 5 && best.change.type === 'add'))) throw new Error(`Sätze: ${where}`);
+    }
+    equal(JSON.stringify(plan), untouched, 'Prüfen verändert den Plan');
+  }
+  equal(suggestions > 300, true, `Vorschläge gefunden: ${suggestions}`);
+});
+
+test('Coach: ausgeblendete und ausgeschlossene Übungen werden nie vorgeschlagen', () => {
+  const abs = ['crunch_kabel', 'crunch_maschine', 'beinheben'];
+  const exercises = new Map(CATALOG.map((e) => [e.id, { ...e, archived: e.id === 'crunch_maschine' }]));
+  const wishes = wish({ excluded: ['beinheben'] });
+  const plan = samplePlan();
+  const [bauch] = coach.analyse(plan, exercises, wishes).problems;
+  equal(coach.suggest(bauch, plan, exercises, wishes).change.item.exerciseId, 'crunch_kabel');
+  equal(coach.suggest(bauch, plan, exercises, wish({ excluded: abs })), null);
+});
+
+test('Coach: reine Bein- und Oberkörpertage bleiben beim Thema', () => {
+  const [upper, legs] = samplePlan().days;
+  const suits = (id, day) => coach.suitsDay(known.get(id), day, known);
+  equal([suits('seitheben', legs), suits('seitheben', upper), suits('beinpresse', upper)], [false, true, false]);
+  equal([suits('beinheben', legs), suits('beinheben', upper)], [true, true], 'Bauch passt überall');
+  const mixed = { ...legs, items: [...legs.items, ...upper.items] };
+  equal([suits('seitheben', mixed), suits('seitheben', { ...legs, items: legs.items.slice(0, 2) })], [true, true]);
+});
+
+test('Coach: Übernehmen und Rückgängig, Training und Verlauf bleiben unberührt', async () => {
+  await store.seed();
+  await doWorkout(0, [[0, 50, 8]]);
+  const plan = await store.activePlan();
+  const running = await store.startWorkout(plan, plan.days[1]);
+  const [workouts, sets] = [await db.getAll('workouts'), await db.getAll('sets')];
+  const exercises = await store.exerciseMap();
+  const wishes = await coachStore.getWishes();
+  const [problem] = coach.analyse(plan, exercises, wishes).problems;
+  const { change } = coach.suggest(problem, plan, exercises, wishes);
+  equal(await store.getPlan(plan.id), plan, 'Prüfen und Vorschlagen speichert nichts');
+
+  const saved = await coachStore.applyToPlan(plan, change, 'Test');
+  const ids = saved.days.flatMap((d) => d.items.map((i) => i.id));
+  equal([ids.length, new Set(ids).size, ids.includes(coach.NEW_ITEM)], [16, 16, false]);
+  equal(await db.getAll('workouts'), workouts, 'Trainings');
+  equal(await db.getAll('sets'), sets, 'Sätze');
+  equal((await store.activeWorkout()).id, running.id);
+
+  db.close(); // wie nach einem Neustart
+  equal((await coachStore.lastStep(await store.getPlan(plan.id))).label, 'Test');
+  await store.savePlan({ ...(await store.getPlan(plan.id)), name: 'Umbenannt' });
+  const back = await coachStore.undoLast(plan.id);
+  equal([back.days, back.name], [plan.days, 'Umbenannt']);
+  equal(await coachStore.lastStep(back), null);
+});
+
+test('Coach: veralteter Stand wird nicht überschrieben', async () => {
+  await store.seed();
+  const plan = await store.activePlan();
+  const change = { type: 'sets', dayId: plan.days[0].id, itemId: plan.days[0].items[0].id, sets: 5 };
+  const saved = await coachStore.applyToPlan(plan, change, 'Eins');
+  await throws(() => coachStore.applyToPlan(plan, change, 'Zwei'));
+  equal(await store.getPlan(plan.id), saved);
+  saved.days[0].items[1].sets = 2; // von Hand geändert
+  const manual = await store.savePlan(saved);
+  equal(await coachStore.lastStep(manual), null);
+  await throws(() => coachStore.undoLast(plan.id));
+  equal(await store.getPlan(plan.id), manual, 'Handänderung bleibt');
+});
+
+test('Coach: Wünsche und Wochentage überstehen Export und Import, Unsinn fällt auf Vorgaben zurück', async () => {
+  await store.seed();
+  equal(await coachStore.getWishes(), rules.DEFAULT_WISHES);
+  await coachStore.saveWishes({ maxMinutes: 45, focus: ['po'], minor: ['po', 'waden'] });
+  await coachStore.ignoreHint('beispielplan', { key: 'muskel:bauch', score: 60 });
+  const plan = await store.activePlan();
+  plan.days[0].weekdays = [1];
+  await store.savePlan(plan);
+  await coachStore.applyToPlan(plan, { type: 'sets', dayId: plan.days[0].id, itemId: plan.days[0].items[0].id, sets: 5 }, 'Test');
+  const file = await backup.createExport();
+  equal(file.data.meta.some((m) => m.key === 'coachUndo'), false, 'Rückweg gehört nicht in die Datei');
+  await fresh();
+  await store.seed();
+  await backup.applyImport(backup.parseImport(JSON.stringify(file)).data);
+  const wishes = await coachStore.getWishes();
+  equal([wishes.maxMinutes, wishes.focus, wishes.minor], [45, ['po'], ['waden']]);
+  equal(await coachStore.getIgnored('beispielplan'), { 'muskel:bauch': 60 });
+  equal((await store.activePlan()).days[0].weekdays, [1]);
+  await store.setMeta('coachWishes', { maxMinutes: 'x', focus: 'brust', minor: ['gibt-es-nicht'] });
+  const repaired = await coachStore.getWishes();
+  equal([repaired.maxMinutes, repaired.focus, repaired.minor], [80, rules.DEFAULT_WISHES.focus, []]);
+  await coachStore.forgetPlan('beispielplan');
+  equal(await coachStore.getIgnored('beispielplan'), {});
 });
 
 const list = document.getElementById('list');

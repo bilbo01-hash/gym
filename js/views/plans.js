@@ -1,4 +1,5 @@
 import { bodyFigure, dayMuscles } from '../body.js';
+import { forgetPlan } from '../coach-store.js';
 import { formatDuration, formatTarget, parseDuration, parseNumber, plural } from '../format.js';
 import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan } from '../store.js';
 import { askText, button, confirmSheet, emptyState, h, header, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
@@ -62,12 +63,14 @@ export async function renderPlan(root, planId) {
       `„${plan.name}“ wird endgültig gelöscht. Deine bisherigen Trainings bleiben im Verlauf.`, 'Plan löschen', true);
     if (!ok) return;
     await deletePlan(plan.id);
+    await forgetPlan(plan.id);
     location.hash = '#/plaene';
   });
 
   root.replaceChildren(
     header(plan.name, { back: '#/plaene', sub: plan.active ? 'Aktiver Plan' : null, action: button('Umbenennen', rename, 'quiet') }),
     !plan.active ? button('Diesen Plan verwenden', activate, 'primary') : '',
+    button('Plan prüfen', () => { location.hash = `#/coach/${plan.id}`; }),
     h('h2', {}, 'Tage'),
     plan.days.length
       ? h('div', { class: 'cards' }, plan.days.map((day) => dayCard(day, exercises, `#/plaene/${plan.id}/${day.id}`)))
@@ -83,6 +86,8 @@ export async function renderPlan(root, planId) {
 
 // Speichert Änderungen nacheinander, damit schnelles Tippen nichts durcheinanderbringt.
 let queue = Promise.resolve();
+export const pendingSaves = () => queue;
+
 function safeSave(plan, change) {
   return (value) => {
     change(value);
@@ -92,6 +97,23 @@ function safeSave(plan, change) {
       toast('Der Plan konnte nicht gespeichert werden.', true);
     });
   };
+}
+
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+// weekdays: Liste aus 1 (Montag) bis 7 (Sonntag). Reihenfolge und Häufigkeit der Tage ändert das nicht.
+function weekdayPicker(plan, day) {
+  const toggle = safeSave(plan, (n) => {
+    const chosen = day.weekdays ?? [];
+    day.weekdays = chosen.includes(n) ? chosen.filter((w) => w !== n) : [...chosen, n].sort();
+  });
+  return h('div', { class: 'weekdays' }, WEEKDAYS.map((name, i) => h('button', {
+    type: 'button', class: 'chip', 'aria-label': name, 'aria-pressed': String((day.weekdays ?? []).includes(i + 1)),
+    onclick: (event) => {
+      toggle(i + 1);
+      event.currentTarget.setAttribute('aria-pressed', String(day.weekdays.includes(i + 1)));
+    },
+  }, name.slice(0, 2))));
 }
 
 export async function renderDay(root, planId, dayId) {
@@ -175,6 +197,9 @@ export async function renderDay(root, planId, dayId) {
       }))
       : emptyState('Noch keine Übungen an diesem Tag.'),
     button('Übung hinzufügen', add, day.items.length ? 'secondary' : 'primary'),
+    h('h2', {}, 'Wochentage (freiwillig)'),
+    h('p', { class: 'muted' }, 'Hilft dem Coach zu erkennen, ob ein Muskel an zwei Tagen hintereinander dran ist.'),
+    weekdayPicker(plan, day),
     plan.days.length > 1
       ? h('div', { class: 'pair' },
         button('Tag früher', moveDay(-1), 'secondary', { disabled: plan.days[0] === day }),
