@@ -5,6 +5,7 @@ import {
 import { prepareSound, startTimer, stopTimer } from '../timer.js';
 import { button, confirmSheet, h, icon, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
 import { pickExercise } from './exercises.js';
+import { workoutSavedText } from './streak.js';
 import { exerciseStage, exerciseThumb, withTechnique } from './technique.js';
 
 const whole = (text) => {
@@ -90,7 +91,7 @@ export async function renderWorkout(root) {
         : `Alle Übungen geschafft, ${plural(allSets.length, 'Satz', 'Sätze')} gespeichert.`;
       if (!(await confirmSheet('Training beenden?', text, 'Training beenden'))) return;
       await finishWorkout(workout.id);
-      toast('Training gespeichert');
+      toast(await workoutSavedText());
     }
     drafts.clear();
     stopTimer();

@@ -1,6 +1,6 @@
 import { DataTooNewError } from './db.js';
 import { formatDuration } from './format.js';
-import { activeWorkout, seed } from './store.js';
+import { activeWorkout, localDate, seed } from './store.js';
 import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer } from './timer.js';
 import { button, closeSheets, h, icon, reportError } from './ui.js';
 import { initUpdates } from './update.js';
@@ -39,12 +39,14 @@ const PARENT = { coach: 'plaene', erstellen: 'plaene' }; // gehört zu diesem Ta
 
 let cleanup = null;
 let navigation = 0;
+let shownDate = localDate();
 
 async function navigate() {
   const [name, ...params] = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   const render = ROUTES[name]?.[params.length];
   if (!render) { location.replace('#/training'); return; }
   const current = ++navigation;
+  shownDate = localDate();
   closeSheets();
   cleanup?.();
   cleanup = null;
@@ -121,6 +123,14 @@ async function start() {
   await navigate();
   initUpdates(() => { if (location.hash === '#/training') navigate(); }).catch(console.error);
 }
+
+// Bleibt die App über Mitternacht offen, stimmen Streak und Kalender sonst nicht mehr.
+function refreshOnNewDay() {
+  const outdated = shownDate !== localDate() && document.visibilityState === 'visible';
+  if (outdated && ['#/training', '#/verlauf'].includes(location.hash) && !document.querySelector('dialog[open]')) navigate();
+}
+document.addEventListener('visibilitychange', refreshOnNewDay);
+setInterval(refreshOnNewDay, 30_000);
 
 // iOS lässt die Seite nach dem Schließen der Tastatur manchmal verschoben stehen.
 document.addEventListener('focusout', () => setTimeout(() => window.scrollTo(0, 0), 50));

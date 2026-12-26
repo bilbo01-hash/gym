@@ -112,7 +112,7 @@ button:disabled { opacity: .35; cursor: default; }
 .notice { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--control); border-radius: 16px; }
 
 /* Eingaben */
-input[type="text"], input[type="search"], select { width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--control); border-radius: 14px; background: var(--raised); -webkit-appearance: none; appearance: none; }
+input[type="text"], input[type="search"], input[type="date"], select { width: 100%; min-width: 0; min-height: 52px; padding: 10px 14px; border: 1px solid var(--control); border-radius: 14px; background: var(--raised); -webkit-appearance: none; appearance: none; }
 input::placeholder { color: var(--muted); opacity: 1; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 600; }
 .field input, .field select { font-size: 17px; font-weight: 400; }
@@ -272,6 +272,68 @@ body:has(#timer:not([hidden])) .page > .stage { height: clamp(110px, 16dvh, 160p
 .row-action { flex: none; color: var(--green); font-size: 15px; font-weight: 500; }
 .form h3 { margin-top: 6px; }
 .row-group > .btn { width: auto; }
+
+/* Streak, Joker, Kalender. Die Punktfarben gelten für Raster, Monatsansicht und Legende. */
+.dot, .day, .key { --dot: #3a423d; }
+.dot.green, .day.green, .key.green { --dot: #57d977; }
+.dot.red, .day.red, .key.red, .dot.open, .day.open, .key.open { --dot: #ff4d42; }
+.dot.blue, .day.blue, .key.blue { --dot: var(--blue); }
+.flame { display: flex; flex: none; color: #ff9f2e; }
+.flame.off { color: #6b756e; }
+.streak-card { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 12px 14px; border-radius: 18px; background: var(--raised); }
+.streak-card:active { background: var(--control); }
+.streak-card .flame .icon { width: 32px; height: 32px; }
+.streak-card > .icon { color: var(--muted); }
+.streak-number { font-size: 32px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.streak-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; margin-left: 6px; }
+.jokers { display: flex; flex: none; gap: 3px; }
+.joker { display: flex; color: #6b756e; }
+.joker .icon { width: 22px; height: 22px; stroke-width: 1.6; }
+.joker .star { fill: currentColor; stroke: none; }
+.joker.full { color: var(--blue); }
+.joker.full rect { fill: currentColor; }
+.joker.full .star { fill: #fff; }
+.streak-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.streak-stats > div { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--raised); }
+.streak-big { display: flex; align-items: center; gap: 6px; font-size: 40px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.streak-big .icon { width: 36px; height: 36px; }
+.joker-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.year-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; border-radius: 20px; background: #000; }
+.year-head { display: flex; align-items: center; min-height: 48px; }
+.year-head h2 { white-space: nowrap; overflow-wrap: normal; font-size: 32px; line-height: 1; font-weight: 750; }
+.year-head .icon-btn { width: 44px; }
+.year-head .icon-btn:first-child { margin-left: -10px; }
+.year-count { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.year-count strong { color: #ff9f2e; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.year-count .muted { font-size: 13px; }
+@media (max-width: 360px) {
+  .year-count { flex-wrap: wrap; justify-content: flex-end; flex: 1; min-width: 0; }
+  .year-count .muted { width: 100%; text-align: right; }
+}
+.year-grid { position: relative; padding-top: 22px; }
+.dots { display: block; width: 100%; height: auto; }
+.dot { fill: var(--dot); }
+.dot.open { fill: none; stroke: var(--dot); stroke-width: 1.5; }
+.dot.today { fill: none; stroke: #fff; stroke-width: 1.6; }
+.month { position: absolute; top: 0; bottom: 0; display: flex; justify-content: flex-start; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.month:active { background: rgb(255 255 255 / .14); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.key { display: flex; align-items: center; gap: 6px; }
+.key::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--dot); }
+.key.open::before { border: 2px solid var(--dot); background: transparent; }
+.month-view { display: flex; flex-direction: column; gap: 14px; }
+.month-head { display: flex; align-items: center; justify-content: space-between; }
+.month-head h3 { font-size: 19px; }
+.month-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; text-align: center; }
+.day { display: flex; align-items: center; justify-content: center; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; cursor: pointer; }
+.day span { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: var(--dot); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day.grey span { background: transparent; color: var(--muted); }
+.day.planned span { border: 1px dashed #6b756e; }
+.day.green span, .day.red span { color: #0c140e; }
+.day.open span { border: 2px solid var(--dot); background: transparent; color: var(--text); }
+.day.today span { outline: 2px solid #fff; outline-offset: 1px; }
+.day[aria-pressed="true"] { background: var(--control); }
+.day-detail { display: flex; flex-direction: column; gap: 4px; min-height: 120px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 /* Pausenleiste */
 #timer { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px var(--edge); overflow: hidden; background: #18261c; }

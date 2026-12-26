@@ -2,9 +2,11 @@ import { exportIsDue } from '../backup.js';
 import { bodyFigure, dayMuscles } from '../body.js';
 import { formatRange, formatTime, plural } from '../format.js';
 import { activePlan, activeWorkout, exerciseMap, finishedWorkouts, getMeta, nextDay, setsOf, startWorkout } from '../store.js';
+import { getStreak } from '../streak-store.js';
 import { button, emptyState, h, header, iconButton, safely } from '../ui.js';
 import { applyUpdate, updateIsReady } from '../update.js';
 import { dayCard } from './plans.js';
+import { streakCard } from './streak.js';
 
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -13,8 +15,8 @@ const notice = (title, text, action) =>
   h('section', { class: 'notice' }, h('h2', {}, title), h('p', {}, text), action);
 
 export async function renderHome(root) {
-  const [plan, running, workouts, exercises, lastExportAt] = await Promise.all([
-    activePlan(), activeWorkout(), finishedWorkouts(), exerciseMap(), getMeta('lastExportAt'),
+  const [plan, running, workouts, exercises, lastExportAt, streak] = await Promise.all([
+    activePlan(), activeWorkout(), finishedWorkouts(), exerciseMap(), getMeta('lastExportAt'), getStreak(),
   ]);
 
   const start = (day) => safely(async () => {
@@ -61,6 +63,7 @@ export async function renderHome(root) {
     updateIsReady() && !running
       ? notice('Neue Version bereit', 'Deine Trainingsdaten bleiben erhalten.', button('Jetzt aktualisieren', safely(applyUpdate)))
       : '',
+    ...[streakCard(streak, () => renderHome(root))].flat(),
     ...[main].flat(),
     exportIsDue(lastExportAt, workouts)
       ? notice('Zeit für eine Sicherung', 'Löschst du die App oder verlierst du dein iPhone, sind nicht gesicherte Trainings weg.',

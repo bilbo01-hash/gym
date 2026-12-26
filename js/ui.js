@@ -30,6 +30,8 @@ const ICONS = {
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
   down: '<path d="m5 9.5 7 7 7-7"/>',
+  flame: '<path d="M11.8 2.2c.4 3.1 2 4.8 3.7 6.7 1.7 1.9 3 3.8 3 6.4a6.5 6.5 0 0 1-13 0c0-2.3 1-4.2 2.4-5.5.2 1.5.8 2.5 1.8 3.1-.4-3.8.2-7.6 2.1-10.7z" fill="currentColor"/>',
+  joker: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path class="star" d="m12 7.5 1.4 2.9 3.1.4-2.3 2.2.6 3.2-2.8-1.6-2.8 1.6.6-3.2-2.3-2.2 3.1-.4z"/>',
 };
 
 export function icon(name) {

@@ -64,11 +64,15 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 - **Version 1.5.0:** Coach Teil B, „Plan erstellen“, dazu Favoriten (Stern) und Wünsche zu Tagen und Geräten. Am PC getestet
   (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
+- **Version 1.6.0:** Streak mit Jokern, Jahreskalender, feste Trainingstage und Pausen. Am PC getestet (iPhone-Größe, offline,
+  Update von 1.5.0 mitten im Training, Export und Import). Noch nicht veröffentlicht, auf dem iPhone noch nicht geprüft.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
 - iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
+- iPhone-Test der Streak (1.6.0) steht aus, vor allem: Monate im Jahreskalender treffen, Datumsfelder der Pause.
+- Ein komplett vergessenes Training lässt sich nicht nachträglich anlegen. Der Tag zählt dann als ausgefallen.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
@@ -104,6 +108,10 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Coach: anspruchsvolle Übungen | Dips, Klimmzüge, Liegestütze und Kreuzheben nur, wenn der Entwurf dadurch klar besser wird, oder als Favorit | Lassen sich schwer leichter machen oder brauchen viel Übung |
 | Coach: Entwurf | Bleibt nur im Arbeitsspeicher, bis gespeichert wird. Speichern legt immer einen neuen Plan an | Vorhandene Pläne bleiben sicher |
 | Coach: Speicherort | Wünsche und Ignoriertes in `meta`, Wochentage als `weekdays` am Plantag | Keine Migration nötig |
+| Streak: Berechnung | Streak, Joker und Farben werden immer neu aus Trainings, Wochenplänen und Pausen berechnet, nie gespeichert | Nichts zählt doppelt, Korrekturen wirken sofort |
+| Streak: Trainingstage | Gelten für die ganze App, unabhängig vom aktiven Plan. `weekdays` am Plantag bleibt Hinweis für den Coach und Vorschlag beim Einrichten | Planwechsel ändern die Streak nicht |
+| Streak: Auslegung | Vorholen zählt wie Nachholen. Bei Streak 0 kein Joker-Einsatz. Pausen auch rückwirkend. Training in der Pause zählt | Vom Besitzer bestätigt |
+| Streak: Start | Zählt ab dem Tag der Einrichtung, Ausfälle erst ab dem nächsten Montag (an einem Montag sofort) | Nie rückwirkend rot |
 
 ## Projektaufbau
 
@@ -116,6 +124,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/coach.js` Berechnung: prüfen, Vorschläge suchen und vergleichen, Texte dazu (ohne Datenbank und Oberfläche)
 - `js/coach-builder.js` Entwurf bauen, prüfen, Kompromisse, Tauschen (ebenfalls reine Berechnung)
 - `js/coach-store.js` Wünsche, Ignorieren, Übernehmen, Rückgängig
+- `js/streak.js` Berechnung von Streak, Jokern und Kalender (reine Berechnung), `js/streak-store.js` Laden, Trainingstage, Pausen, Meldungen
 - `js/media.js` Übungs-ID → Animation, Anleitung, Tipps; `media/` Videos und Vorschaubilder
 - `js/body.js` eigene Körperfigur (SVG) mit Haupt- und Hilfsmuskeln
 - `js/range.js` Teilstücke von Videos für Safari, wird nur von `sw.js` geladen
@@ -123,7 +132,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide)
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
@@ -135,12 +144,13 @@ Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
   `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`, freiwillig `favorite`
 - `plans`: `id`, `name`, `active`, `sessionsPerWeek`, `days[]` mit `items[]`
   (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`), je Tag freiwillig `weekdays[]` (1 = Montag bis 7 = Sonntag)
-- `goals`: `validFrom`, `sessionsPerWeek`, `planId`: ab wann welches Wochenziel galt (für Wochen-Streaks)
+- `goals`: unbenutzt seit 1.6.0. Alte Einträge bleiben liegen, der Store wird nie gelöscht
 - `workouts`: `status` (active/done), `startedAt`, `finishedAt`, `localDate`, `planId`, `planName`, `dayId`, `dayName`,
   `items[]` (Kopie des Plantags mit Übungsnamen), `currentItem`. Nie zwei aktive Trainings gleichzeitig.
 - `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
   `targetRepMin`, `targetRepMax`, `completedAt`
 - `meta`: Schlüssel und Wert: `settings`, `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
+  `streak` (`start`, `schedules[]` mit `validFrom` und `weekdays[]`, `pauses[]` mit `id`, `from`, `to`), `streakTold` (bestätigte Meldungen),
   `coachUndo` (bleibt wie `timer` und `lastExportAt` auf dem Gerät, steht nicht in der Exportdatei)
 - Dazu `createdAt` und `updatedAt`, wo sinnvoll. Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
 - Exportdatei: `app`, `schemaVersion`, `appVersion`, `exportedAt`, `data` (alle Stores)
@@ -164,8 +174,19 @@ Teil B („Plan erstellen“) ist gebaut, erreichbar über den Tab „Pläne“:
 - Die gewünschten Sätze pro Übung hält der Entwurf ein (weniger nur, wenn die Zeit knapp ist). „Plan prüfen“ kann danach trotzdem noch Feinheiten
   vorschlagen, zum Beispiel einen Satz mehr für den Bauch.
 
+## Streak
+
+`computeStreak` in `js/streak.js` geht alle Wochen seit `start` der Reihe nach durch:
+- Grün ist jeder Kalendertag (`localDate`) mit beendetem Training und mindestens einem Satz. Er bringt +1, auch zusätzliche Tage.
+- Trainings an anderen Tagen der Woche ersetzen die frühesten offenen Trainingstage. Abgerechnet wird, wenn der Sonntag vorbei ist;
+  läuft dann noch ein Training vom Sonntag, wartet die Abrechnung.
+- Fehlen Trainings: je Ausfall ein Joker (blau). Reichen sie nicht für alle, fällt die Streak auf 0, die Joker bleiben (rot).
+- Vollständige Woche ohne Pause = Fortschritt, 2 Wochen = 1 Joker, höchstens 5. Der Joker kommt sofort mit dem letzten nötigen Training.
+- Neue Trainingstage gelten ab dem nächsten Montag, am Tag der Einrichtung lassen sie sich noch berichtigen.
+- Gerechnet wird mit Datumstexten in UTC-Tagen, nie mit Stunden. Eine Änderung dieser Regeln ändert auch die Vergangenheit.
+
 ## Später (noch nicht bauen)
 
 Coach: Auswertung der echten Trainings (`countSets` in `js/coach.js` ist dafür vorbereitet) und Export des Plans als Text für eine KI.
 
-Fortschrittskurven und Bestwerte, Wochen-Streaks (keine Tages-Streaks), Hinweis zur Gewichtssteigerung.
+Fortschrittskurven und Bestwerte, Hinweis zur Gewichtssteigerung.

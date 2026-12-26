@@ -11,6 +11,8 @@ import { formatDuration, parseDuration, parseNumber } from '../js/format.js';
 import { mediaFor, mediaIds } from '../js/media.js';
 import '../js/range.js';
 import * as store from '../js/store.js';
+import * as streak from '../js/streak.js';
+import * as streakStore from '../js/streak-store.js';
 import { secondsLeft } from '../js/timer.js';
 import { exerciseStage, exerciseThumb, showTechnique, withTechnique } from '../js/views/technique.js';
 
@@ -142,13 +144,6 @@ test('Vergessenes Training endet mit dem letzten Satz', async () => {
   const then = Date.now() - 5 * 3600_000;
   await store.addSet({ workoutId: w.id, item: w.items[0], weight: 1, reps: 1, completedAt: then });
   equal((await store.finishWorkout(w.id)).finishedAt, then);
-});
-
-test('Wochenziel wird mit Datum festgehalten', async () => {
-  await store.seed();
-  equal((await db.getAll('goals')).map((g) => [g.validFrom, g.sessionsPerWeek]), [[store.localDate(), 3]]);
-  await store.savePlan({ ...(await store.activePlan()), sessionsPerWeek: 4 });
-  equal((await db.getAll('goals')).map((g) => g.sessionsPerWeek), [4]);
 });
 
 test('Export und Import ergeben exakt dieselben Daten', async () => {
@@ -734,6 +729,330 @@ test('Plan erstellen: Speichern legt einen neuen Plan an, vorhandene bleiben unv
   equal((await store.listPlans()).filter((p) => p.id !== saved.id), before);
   equal([saved.active, saved.sessionsPerWeek, (await store.activePlan()).id], [false, 3, 'beispielplan']);
   backup.parseImport(JSON.stringify(await backup.createExport()));
+});
+
+// ---- Streak, Joker, Kalender ----
+
+const MWF = [1, 3, 5];
+const MONDAY = '2026-01-05'; // ein Montag
+// Tag n der Woche w (beide ab 1), gerechnet ab MONDAY.
+const dayIn = (w, n, first = MONDAY) => streak.addDays(first, (w - 1) * 7 + n - 1);
+// weeks: je Woche die Wochentage mit Training. today: Vorgabe ist der Montag nach der letzten Woche.
+const calc = (weeks, { today, weekdays = MWF, pauses = [], first = MONDAY, ...rest } = {}) => streak.computeStreak({
+  settings: streak.cleanSettings({ start: first, schedules: [{ validFrom: first, weekdays }], pauses }),
+  trained: weeks.flatMap((days, i) => days.map((n) => dayIn(i + 1, n, first))),
+  today: today ?? dayIn(weeks.length + 1, 1, first), ...rest,
+});
+const score = (r) => [r.streak, r.jokers, r.progress];
+const states = (r, w) => [1, 2, 3, 4, 5, 6, 7].map((n) => r.stateOf(dayIn(w, n)).state);
+const FULL = [1, 3, 5];
+
+test('Streak: Beispiel mit 3 Trainings pro Woche', () => {
+  equal(score(calc([], { today: MONDAY })), [0, 1, 0], 'Start');
+  equal(score(calc([FULL])), [3, 1, 1], 'Woche 1');
+  equal(score(calc([FULL, FULL])), [6, 2, 0], 'Woche 2');
+  equal(score(calc([FULL, FULL, [1, 3]])), [8, 1, 0], 'Woche 3');
+  const end = calc([FULL, FULL, [1, 3], [1]]);
+  equal(score(end), [0, 1, 0], 'Woche 4');
+  equal(end.longest, 9, 'längste Streak');
+  equal(states(end, 3), ['trained', 'rest', 'trained', 'rest', 'joker', 'rest', 'rest']);
+  equal(states(end, 4), ['trained', 'rest', 'failed', 'rest', 'failed', 'rest', 'rest']);
+  equal(end.events.map((e) => [e.type, e.count, e.streak]), [['gain', 1, 6], ['used', 1, 8], ['reset', 2, 9]]);
+});
+
+test('Streak: Nachholen, Vorholen und Zusatztrainings', () => {
+  const open = calc([[3]], { today: dayIn(1, 4) });
+  equal(states(open, 1), ['open', 'rest', 'trained', 'rest', 'planned', 'rest', 'rest'], 'noch nachholbar');
+  equal([open.week.missed, open.week.missing, open.week.possible], [1, 2, 4]);
+  const late = calc([[3, 5, 7]], { today: dayIn(1, 7) });
+  equal(states(late, 1), ['moved', 'rest', 'trained', 'rest', 'trained', 'rest', 'trained'], 'nachgeholt');
+  equal([late.stateOf(dayIn(1, 1)).moved, late.stateOf(dayIn(1, 7)).covers], [dayIn(1, 7), dayIn(1, 1)]);
+  equal(score(late), [3, 1, 1]);
+  equal(states(calc([[1, 2, 3]]), 1), ['trained', 'trained', 'trained', 'rest', 'moved', 'rest', 'rest'], 'vorgeholt');
+  equal(score(calc([[1, 2, 3, 5, 6]])), [5, 1, 1], 'Zusatztrainings zählen');
+  // Auch am Sonntag ist noch nichts ausgefallen, am Montag schon.
+  equal(score(calc([FULL, [1, 3]], { today: dayIn(2, 7) })), [5, 1, 1]);
+  equal(score(calc([FULL, [1, 3]], { today: dayIn(3, 1) })), [5, 0, 1]);
+  // In der nächsten Woche lässt sich nichts mehr nachholen.
+  equal(score(calc([FULL, [1, 3], [1]], { today: dayIn(3, 1) })), [6, 0, 1]);
+});
+
+test('Streak: Mehrere Trainings am selben Tag zählen einmal und holen nichts nach', async () => {
+  const twice = calc([[1, 1, 3]]);
+  equal(score(twice), [2, 0, 0]);
+  equal(twice.trainedIn(2026), 2);
+});
+
+test('Streak: Höchstens 5 Joker, darüber wird nichts angespart', () => {
+  const weeks = (n) => Array.from({ length: n }, () => FULL);
+  equal(score(calc(weeks(7))).slice(1), [4, 1]);
+  equal(score(calc(weeks(8))).slice(1), [5, 0]);
+  equal(score(calc(weeks(11))).slice(1), [5, 0], 'nichts angespart');
+  equal(score(calc([...weeks(11), [1, 3]])).slice(1), [4, 0]);
+  equal(score(calc([...weeks(11), [1, 3], FULL])).slice(1), [4, 1], 'danach wieder von vorn');
+});
+
+test('Streak: Wochen für Joker müssen nicht aufeinander folgen, ein Reset löscht nichts', () => {
+  equal(score(calc([FULL, [1, 3], FULL])), [8, 1, 0], 'Joker-Woche dazwischen');
+  equal(score(calc([FULL, [1], FULL])), [3, 2, 0], 'Reset dazwischen');
+  // Reichen die Joker nicht für alle Ausfälle, bleiben sie erhalten.
+  equal(score(calc([FULL, FULL, []])), [0, 2, 0]);
+});
+
+test('Streak: Joker-Gewinn sofort, Einsatz erst nach Sonntag', () => {
+  equal(score(calc([FULL, FULL], { today: dayIn(2, 5) })), [6, 2, 0]);
+  equal(score(calc([FULL, [1, 2, 3]], { today: dayIn(2, 3) })), [6, 2, 0]);
+});
+
+test('Streak: Bei Streak 0 wird kein Joker verbraucht', () => {
+  const idle = calc([[], []]);
+  equal(score(idle), [0, 1, 0]);
+  equal(states(idle, 1)[0], 'failed');
+  equal(idle.events, []);
+});
+
+test('Streak: 3 Wochen nicht geöffnet', () => {
+  const weeks = [...Array.from({ length: 8 }, () => FULL), [], [], []];
+  const result = calc(weeks, { today: dayIn(12, 3) });
+  equal(score(result), [0, 2, 0]);
+  equal(result.events.slice(-2).map((e) => [e.week, e.type, e.count, e.streak]),
+    [[dayIn(9, 1), 'used', 3, 24], [dayIn(10, 1), 'reset', 3, 24]]);
+  equal([9, 10, 11].map((w) => states(result, w)[0]), ['joker', 'failed', 'failed']);
+  equal(states(result, 12).slice(0, 3), ['open', 'rest', 'planned']);
+  // Zwischendurch geöffnet oder nicht: dasselbe Ergebnis, weil nichts fortgeschrieben wird.
+  const told = streak.toldNow(calc(weeks.slice(0, 8), { today: dayIn(8, 7) }));
+  equal(streak.newsSince(result, told).map((e) => e.type), ['used', 'reset']);
+  equal(streak.newsSince(result, streak.toldNow(result)), []);
+});
+
+test('Streak: Meldungen kommen genau einmal', () => {
+  const friday = calc([FULL, FULL], { today: dayIn(2, 5) });
+  const before = streak.toldNow(calc([FULL, [1, 3]], { today: dayIn(2, 4) }));
+  equal(streak.newsSince(friday, before).map((e) => e.type), ['gain']);
+  const told = streak.toldNow(friday);
+  equal(streak.newsSince(calc([FULL, FULL], { today: dayIn(3, 2) }), told), [], 'nächste Woche nicht noch einmal');
+  equal(streak.newsSince(calc([FULL, FULL, [1]], { today: dayIn(4, 1) }), told).map((e) => e.type), ['used']);
+  equal(streak.newsSince(friday, undefined), [], 'ohne Merker keine alten Meldungen');
+});
+
+test('Streak: Start mitten in der Woche', () => {
+  const saturday = '2026-12-26';
+  const settings = streak.withWeekdays(null, [5, 1, 3, 3], saturday);
+  equal(settings, { start: saturday, schedules: [{ validFrom: '2026-12-28', weekdays: MWF }], pauses: [] });
+  const trained = ['2026-12-21', '2026-12-23', '2026-12-26'];
+  const now = streak.computeStreak({ settings, trained, today: '2026-12-27' });
+  equal(score(now), [1, 1, 0], 'nur ab Einführung');
+  equal(['2026-12-21', '2026-12-22', '2026-12-25', '2026-12-26', '2026-12-28'].map((d) => now.stateOf(d).state),
+    ['trained', 'rest', 'rest', 'trained', 'planned'], 'nie rückwirkend rot');
+  equal(now.trainedIn(2026), 3, 'frühere Trainings zählen im Jahr');
+  equal(streak.withWeekdays(null, MWF, '2026-12-28').schedules[0].validFrom, '2026-12-28', 'montags sofort');
+});
+
+test('Streak: Neue Trainingstage gelten ab der nächsten Woche', () => {
+  const start = streak.withWeekdays(null, MWF, MONDAY);
+  equal(streak.withWeekdays(start, [2, 4], MONDAY).schedules, [{ validFrom: MONDAY, weekdays: [2, 4] }], 'am ersten Tag berichtigen');
+  const changed = streak.withWeekdays(start, [2, 4], dayIn(2, 1));
+  equal(changed.schedules, [{ validFrom: MONDAY, weekdays: MWF }, { validFrom: dayIn(3, 1), weekdays: [2, 4] }]);
+  equal(streak.withWeekdays(changed, [6], dayIn(2, 7)).schedules.at(-1), { validFrom: dayIn(3, 1), weekdays: [6] }, 'noch einmal geändert');
+  equal(streak.withWeekdays(changed, MWF, dayIn(2, 7)).schedules.length, 1, 'zurückgenommen');
+  const trained = [dayIn(1, 1), dayIn(1, 3), dayIn(2, 1), dayIn(2, 3), dayIn(2, 5), dayIn(3, 2), dayIn(3, 4)];
+  const [a, b] = [start, changed].map((settings) => streak.computeStreak({ settings, trained, today: dayIn(4, 1) }));
+  equal([1, 2].map((w) => states(b, w)), [1, 2].map((w) => states(a, w)), 'Vergangenheit unverändert');
+  equal(states(b, 3), ['rest', 'trained', 'rest', 'trained', 'rest', 'rest', 'rest']);
+  equal(score(b), [7, 1, 0]);
+});
+
+test('Streak: Pause kostet nichts, friert ein und bringt keinen Fortschritt', () => {
+  const holiday = [{ id: 'p', from: dayIn(2, 3), to: dayIn(4, 2) }];
+  const result = calc([FULL, [1], [], [3, 5], FULL], { pauses: holiday });
+  equal(score(result), [9, 2, 0], 'nur Woche 1 und 5 zählen für den Joker');
+  equal(result.events.map((e) => e.type), ['gain']);
+  equal(states(result, 2), ['trained', 'rest', 'paused', 'paused', 'paused', 'paused', 'paused']);
+  equal(states(result, 4), ['paused', 'paused', 'trained', 'rest', 'trained', 'rest', 'rest']);
+  // Ausfälle außerhalb der Pause zählen weiter.
+  equal(score(calc([FULL, []], { pauses: holiday })), [3, 0, 1]);
+  // Pause nur an einem Ruhetag: alles geschafft, trotzdem kein Fortschritt.
+  equal(score(calc([FULL], { pauses: [{ id: 'p', from: dayIn(1, 7), to: dayIn(1, 7) }] })), [3, 1, 0]);
+  // Training in der Pause zählt.
+  equal(score(calc([FULL, [1, 4]], { pauses: holiday })), [5, 1, 1]);
+  // Nachträglich eingetragen kommt der Joker zurück.
+  equal([score(calc([FULL, [1, 3]])), score(calc([FULL, [1, 3]], { pauses: [{ id: 'p', from: dayIn(2, 5), to: dayIn(2, 5) }] }))],
+    [[5, 0, 1], [5, 1, 1]]);
+});
+
+test('Streak: Jahreswechsel', () => {
+  const first = '2026-12-28';
+  const result = calc([[1, 3, 6]], { first, today: '2027-01-03' });
+  equal(score(result), [3, 1, 1]);
+  equal([result.trainedIn(2026), result.trainedIn(2027)], [2, 1]);
+  equal([result.stateOf('2027-01-01').state, result.stateOf('2027-01-02').state], ['moved', 'trained']);
+  equal(score(calc([[1, 3]], { first })), [2, 0, 0], 'Ausfall am 1. Januar');
+});
+
+test('Streak: Zeitumstellung und Kalendertage', () => {
+  for (const first of ['2026-03-23', '2026-10-19']) {
+    equal(score(calc([FULL, FULL], { first })), [6, 2, 0], first);
+  }
+  equal(['2026-03-28', '2026-03-29', '2026-10-25'].map((d) => streak.addDays(d, 1)), ['2026-03-29', '2026-03-30', '2026-10-26']);
+  equal(['2026-12-26', '2026-12-27', '2026-12-28', '1969-12-29'].map((d) => streak.weekdayOf(d)), [6, 7, 1, 1]);
+  equal(['2026-02-30', '2026-2-3', '', null, '2028-02-29'].map(streak.isDate), [false, false, false, false, true]);
+  for (const time of [new Date(2026, 2, 29, 0, 30), new Date(2026, 2, 29, 23, 30), new Date(2026, 9, 25, 2, 30)]) {
+    equal(store.localDate(time.getTime()), `2026-${time.getMonth() === 2 ? '03-29' : '10-25'}`);
+  }
+});
+
+test('Streak: Laufendes Training vom Sonntag hält die Abrechnung an', () => {
+  const sunday = dayIn(2, 7);
+  const during = calc([FULL, [1, 3]], { running: sunday });
+  equal([score(during), during.events.length, during.openWeek], [[5, 1, 1], 0, dayIn(2, 1)]);
+  equal(score(calc([FULL, [1, 3, 7]])), [6, 2, 0], 'danach nachgeholt');
+  equal(score(calc([FULL, [1, 3]], { running: sunday, today: dayIn(4, 1) })).slice(1), [0, 1], 'nicht für immer');
+});
+
+test('Streak: Jahresraster passt für jedes Jahr', () => {
+  for (let year = 2024; year <= 2052; year++) {
+    const { days, months, columns } = streak.yearGrid(year);
+    const leap = year % 4 === 0;
+    equal([days.length, months.length], [leap ? 366 : 365, 12], String(year));
+    equal(columns === 53 || columns === 54, true, `${year}: ${columns}`);
+    equal(new Set(days.map((d) => `${d.column}/${d.row}`)).size, days.length);
+    for (const d of days) if (d.row !== streak.weekdayOf(d.date) - 1) throw new Error(d.date);
+  }
+});
+
+test('Streak: Zufällige Verläufe verletzen keine Regel', () => {
+  let seed = 7;
+  const next = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let round = 0; round < 150; round++) {
+    const weekdays = [1, 2, 3, 4, 5, 6, 7].filter(() => next() < 0.45);
+    if (!weekdays.length) weekdays.push(2);
+    const weeks = Array.from({ length: 30 }, () => [1, 2, 3, 4, 5, 6, 7].filter((n) => next() < (weekdays.includes(n) ? 0.9 : 0.1)));
+    const from = 1 + Math.floor(next() * 200);
+    const pauses = next() < 0.5 ? [{ id: 'p', from: streak.addDays(MONDAY, from), to: streak.addDays(MONDAY, from + 12) }] : [];
+    const result = calc(weeks, { weekdays, pauses });
+    const count = (state) => weeks.flatMap((_, i) => states(result, i + 1)).filter((s) => s === state).length;
+    const sum = (type) => result.events.filter((e) => e.type === type).reduce((n, e) => n + e.count, 0);
+    equal(result.jokers, 1 + sum('gain') - sum('used'), 'Joker-Rechnung');
+    equal(result.jokers >= 0 && result.jokers <= 5 && result.progress < 2, true);
+    equal(count('joker'), sum('used'), 'blaue Tage');
+    equal(count('trained'), result.trainedIn(2026), 'grüne Tage');
+    equal(count('open') + count('planned'), 0, 'vergangene Wochen sind abgerechnet');
+    if (!result.events.some((e) => e.type === 'reset')) equal(result.streak, count('trained'));
+  }
+});
+
+// Legt ein beendetes Training an einem bestimmten Tag an.
+async function workoutOn(date, sets = 1) {
+  const plan = await store.activePlan();
+  const started = await store.startWorkout(plan, plan.days[0]);
+  const startedAt = new Date(`${date}T18:00:00`).getTime();
+  await store.updateWorkout(started.id, (w) => ({ ...w, startedAt, localDate: date }));
+  for (let i = 0; i < sets; i++) {
+    await store.addSet({ workoutId: started.id, item: started.items[0], weight: 20, reps: 8, completedAt: startedAt + i });
+  }
+  await store.finishWorkout(started.id);
+  return started.id;
+}
+const saved = async (today) => score(await streakStore.getStreak({ today }));
+
+test('Streak: Löschen und Korrigieren wirkt sofort', async () => {
+  await store.seed();
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  const ids = [];
+  for (const [w, n] of [[1, 1], [1, 3], [1, 5], [2, 1], [2, 3], [2, 5]]) ids.push(await workoutOn(dayIn(w, n)));
+  const today = dayIn(3, 1);
+  equal(await saved(today), [6, 2, 0]);
+  const before = await streakStore.getStreak({ today });
+  equal(score(await streakStore.getStreak({ today, without: ids[1] })), [5, 0, 1], 'Vorschau');
+  equal(await saved(today), [6, 2, 0], 'Vorschau ändert nichts');
+  await store.deleteWorkout(ids[1]);
+  equal(await streakStore.afterChange(before), 'Streak jetzt 5, Joker 0');
+  equal(await saved(today), [5, 0, 1]);
+  // Letzter Satz gelöscht: Der Tag zählt nicht mehr. Satz nachgetragen: Er zählt wieder.
+  const [set] = await store.setsOf(ids[5]);
+  await store.deleteSet(set.id);
+  equal((await streakStore.getStreak({ today })).byDate.has(dayIn(2, 5)), false);
+  await store.addSet({ workoutId: ids[5], item: { id: set.itemId, exerciseId: set.exerciseId, repMin: 6, repMax: 8 }, weight: 20, reps: 8 });
+  equal(await saved(today), [5, 0, 1]);
+});
+
+test('Streak: Laufende und leere Trainings zählen nicht', async () => {
+  await store.seed();
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  await workoutOn(MONDAY, 0);
+  equal(await saved(MONDAY), [0, 1, 0]);
+  const plan = await store.activePlan();
+  const w = await store.startWorkout(plan, plan.days[0]);
+  await store.addSet({ workoutId: w.id, item: w.items[0], weight: 1, reps: 1 });
+  const now = await streakStore.getStreak();
+  equal([now.streak, now.byDate.size], [0, 0]);
+});
+
+test('Streak: Ohne Einrichtung nur Kalender, keine Ausfälle', async () => {
+  await store.seed();
+  await workoutOn('2025-05-05');
+  const result = await streakStore.getStreak({ today: MONDAY });
+  equal([result.settings, ...score(result), result.trainedIn(2025), result.stateOf('2025-05-07').state], [null, 0, 1, 0, 1, 'rest']);
+});
+
+test('Streak: Meldungen bleiben bis zur Bestätigung, mehrfaches Öffnen zählt nichts doppelt', async () => {
+  await store.seed();
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  for (const n of [1, 3]) await workoutOn(dayIn(1, n));
+  const today = dayIn(4, 2);
+  for (let i = 0; i < 3; i++) {
+    const again = await streakStore.getStreak({ today });
+    equal([score(again), again.news.map((e) => e.type)], [[0, 0, 0], ['used', 'reset']]);
+  }
+  await streakStore.confirmNews(await streakStore.getStreak({ today }));
+  equal((await streakStore.getStreak({ today })).news, []);
+});
+
+test('Streak: Pausen speichern, ändern, beenden und löschen', async () => {
+  await store.seed();
+  await throws(() => streakStore.savePause({ from: MONDAY, to: MONDAY }));
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  const pauses = async () => (await streakStore.getStreak({ today: MONDAY })).settings.pauses.map((p) => [p.from, p.to]);
+  await throws(() => streakStore.savePause({ from: dayIn(1, 3), to: dayIn(1, 2) }));
+  await throws(() => streakStore.savePause({ from: '', to: dayIn(1, 2) }));
+  await streakStore.savePause({ from: dayIn(1, 3), to: dayIn(2, 3) });
+  const [pause] = (await streakStore.getStreak({ today: MONDAY })).settings.pauses;
+  await streakStore.savePause({ ...pause, to: dayIn(2, 5) });
+  equal(await pauses(), [[dayIn(1, 3), dayIn(2, 5)]]);
+  await streakStore.endPause(pause, dayIn(1, 6));
+  equal(await pauses(), [[dayIn(1, 3), dayIn(1, 5)]]);
+  await streakStore.endPause(pause, dayIn(1, 3));
+  equal(await pauses(), []);
+});
+
+test('Streak: Export und Import enthalten Wochenplan, Pausen und Joker', async () => {
+  await store.seed();
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  for (const n of FULL) await workoutOn(dayIn(1, n));
+  await streakStore.saveWeekdays([2, 4], dayIn(1, 6));
+  await streakStore.savePause({ from: dayIn(3, 1), to: dayIn(3, 7) });
+  const today = dayIn(3, 1);
+  const before = await streakStore.getStreak({ today });
+  const text = await backup.toFile(await backup.createExport()).text();
+  await fresh();
+  await store.seed();
+  await backup.applyImport(backup.parseImport(text).data);
+  const after = await streakStore.getStreak({ today });
+  equal([after.settings, score(after), after.news], [before.settings, score(before), before.news]);
+  // Unsinnige Werte aus fremden Dateien bringen die App nicht zum Absturz.
+  for (const value of [null, 5, {}, { start: 'x' }, { start: MONDAY, schedules: 3, pauses: [{}] }, { start: MONDAY, schedules: [{ validFrom: MONDAY, weekdays: ['a', 9] }] }]) {
+    await store.setMeta('streak', value);
+    equal(await saved(today), [value?.start === MONDAY ? 3 : 0, 1, 0]);
+  }
+});
+
+test('Streak: Alte Wochenziele bleiben unangetastet liegen', async () => {
+  await store.seed();
+  const old = { id: '2026-01-01', validFrom: '2026-01-01', sessionsPerWeek: 3, planId: 'beispielplan' };
+  await db.put('goals', old);
+  await store.savePlan({ ...(await store.activePlan()), sessionsPerWeek: 4 });
+  await streakStore.saveWeekdays(MWF, MONDAY);
+  equal(await db.getAll('goals'), [old]);
 });
 
 const list = document.getElementById('list');

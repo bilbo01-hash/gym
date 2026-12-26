@@ -27,12 +27,17 @@ const date = (options) => new Intl.DateTimeFormat('de-DE', options);
 const day = date({ weekday: 'short', day: 'numeric', month: 'short' });
 const longDay = date({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const month = date({ month: 'long', year: 'numeric' });
+const weekday = date({ weekday: 'long' });
 const time = date({ hour: '2-digit', minute: '2-digit' });
 
 export const formatDay = (t) => day.format(t);
 export const formatLongDay = (t) => longDay.format(t);
 export const formatMonth = (t) => month.format(t);
 export const formatTime = (t) => time.format(t);
+export const formatWeekday = (t) => weekday.format(t);
+
+// Mittag eines Kalendertags („2026-12-28“), passend für die Formate oben.
+export const dayTime = (day) => new Date(`${day}T12:00:00`).getTime();
 
 export function formatLength(ms) {
   const minutes = Math.max(1, Math.round(ms / 60_000));

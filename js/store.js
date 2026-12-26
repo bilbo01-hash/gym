@@ -36,7 +36,6 @@ export async function seed() {
     }
     tx.objectStore('meta').put({ key: 'catalogVersion', value: CATALOG_VERSION });
   });
-  await syncGoal();
 }
 
 // ---- Übungen ----
@@ -69,11 +68,7 @@ export const listPlans = async () =>
 export const getPlan = (id) => db.get('plans', id);
 export const activePlan = async () => (await db.getAll('plans')).find((p) => p.active) ?? null;
 
-export async function savePlan(plan) {
-  const saved = await db.put('plans', { ...plan, updatedAt: Date.now() });
-  await syncGoal();
-  return saved;
-}
+export const savePlan = (plan) => db.put('plans', { ...plan, updatedAt: Date.now() });
 
 // Legt immer einen neuen Plan an. Aktiv wird er nur, wenn es noch keinen aktiven gibt.
 export async function addPlan(plan) {
@@ -91,29 +86,14 @@ export async function activatePlan(id) {
       if (plan.active !== active) store.put({ ...plan, active, updatedAt: Date.now() });
     }
   });
-  await syncGoal();
 }
 
 // Trainings enthalten eine eigene Kopie des Tages, der Verlauf bleibt also vollständig.
 export async function deletePlan(id) {
   await db.remove('plans', id);
-  await syncGoal();
 }
 
 export const newItem = (exerciseId) => ({ id: newId(), exerciseId, sets: 4, repMin: 6, repMax: 8, restSec: 180 });
-
-// Führt Buch, ab wann welches Wochenziel galt. Grundlage für spätere Wochen-Streaks.
-export async function syncGoal() {
-  await db.run(['plans', 'goals'], 'readwrite', async (tx) => {
-    const plan = (await req(tx.objectStore('plans').getAll())).find((p) => p.active);
-    if (!plan) return;
-    const goals = await req(tx.objectStore('goals').getAll());
-    const latest = goals.sort((a, b) => a.validFrom.localeCompare(b.validFrom)).at(-1);
-    if (latest?.sessionsPerWeek === plan.sessionsPerWeek) return;
-    const validFrom = localDate();
-    tx.objectStore('goals').put({ id: validFrom, validFrom, sessionsPerWeek: plan.sessionsPerWeek, planId: plan.id });
-  });
-}
 
 // ---- Trainings ----
 
