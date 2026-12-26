@@ -276,9 +276,8 @@ const swList = async (name) => {
 
 test('Animationen gehören zu echten Übungen und sind vollständig', async () => {
   const media = mediaIds().map((id) => [id, mediaFor(id)]);
-  for (const id of ['brustpresse', 'latzug', 'schulterdruecken_kh', 'rudern_kabel', 'curls_kh']) equal(mediaIds().includes(id), true, id);
+  equal(mediaIds().sort(), CATALOG.map((e) => e.id).sort(), 'jede mitgelieferte Übung genau einmal');
   for (const [id, m] of media) {
-    equal(CATALOG.some((e) => e.id === id), true, `${id} im Katalog`);
     equal(m.steps.length > 1 && m.tips.length > 0, true, `${id}: Texte`);
     for (const [file, type] of [[m.video, 'video/mp4'], [m.poster, 'image/webp']]) {
       const response = await fetch(`../${file}`);

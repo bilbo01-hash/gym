@@ -1,7 +1,8 @@
 # Plan: Animationen und Muskeln
 
-**Stand 26.12.2026: Etappe 1 ist gebaut (Version 1.1.0) und am PC getestet. Es fehlt der iPhone-Test des Besitzers.**
-Die nächste Sitzung beginnt bei „Etappe 2“: Ergebnis des Besitzers festhalten, erst nach seinem OK weiter mit Etappe 3.
+**Stand 26.12.2026: Alle vier Etappen sind gebaut (Version 1.2.0).** Etappe 1 hat der Besitzer auf dem iPhone getestet
+(„Alles passt“). Alle 51 Animationen wurden in der App am PC angesehen. Dieses Dokument bleibt als Nachweis für Quellen,
+Lizenzen und Zuordnungen.
 Dieser Plan ersetzt frühere Überlegungen zu Übungsbildern.
 
 ## Ziel
@@ -200,5 +201,5 @@ Außer den drei letzten Zeilen oben (`schraegdruecken_maschine`, `seitheben_kabe
 - Einige RepDB-Texte klingen holprig oder enthalten Tippfehler („Curie die Gewichte“, „Entracke“): vorsichtig glätten,
   den Inhalt nicht verändern.
 - Am PC geprüft: Die fünf Schleifen laufen ohne Sprung, der Mischmodus klappt am laufenden Video, Videos laufen offline.
-- Noch nicht geprüft: Autostart und Stromsparmodus auf dem iPhone,
+- Vom Besitzer mit „Alles passt“ bestätigt, ohne Einzelheiten: Autostart und Stromsparmodus auf dem iPhone,
   Mischmodus über laufendem Video in Safari, Range-Antworten aus dem Cache in Safari.

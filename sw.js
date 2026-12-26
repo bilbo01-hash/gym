@@ -20,7 +20,17 @@ const FILES = [
 // Der Name darf nicht mit PREFIX beginnen, sonst räumt eine App-Version den Speicher weg.
 const MEDIA_CACHE = 'gym-medien';
 const CLIPS = [
-  'machine-chest-press', 'wide-grip-lat-pulldown', 'seated-dumbbell-shoulder-press', 'seated-cable-row', 'dumbbell-biceps-curl',
+  'machine-chest-press', 'lever-incline-chest-press', 'barbell-bench-press', 'incline-barbell-bench-press',
+  'dumbbell-bench-press', 'incline-dumbbell-press', 'pec-deck-fly', 'cable-crossover', 'chest-dip', 'push-up',
+  'wide-grip-lat-pulldown', 'v-bar-lat-pulldown', 'pull-up', 'seated-cable-row', 'lever-seated-row',
+  'bent-over-barbell-row', 'one-arm-dumbbell-row', 'straight-arm-pulldown', 'back-extension', 'barbell-deadlift',
+  'seated-dumbbell-shoulder-press', 'lever-shoulder-press', 'seated-barbell-shoulder-press', 'dumbbell-lateral-raise',
+  'cable-lateral-raise', 'reverse-machine-fly', 'face-pull', 'dumbbell-shrug', 'dumbbell-biceps-curl', 'ez-bar-curl',
+  'cable-curl', 'hammer-curl', 'triceps-pushdown', 'cable-rope-overhead-triceps-extension', 'skull-crusher',
+  'leg-press', 'barbell-back-squat', 'hack-squat', 'dumbbell-bulgarian-split-squat', 'dumbbell-forward-lunge',
+  'barbell-romanian-deadlift', 'leg-extension', 'lying-leg-curl', 'barbell-hip-thrust', 'hip-adduction-machine',
+  'hip-abduction-machine', 'standing-calf-raise-machine', 'seated-calf-raise', 'kneeling-cable-crunch',
+  'ab-crunch-machine', 'hanging-leg-raise',
 ];
 const MEDIA = CLIPS.flatMap((clip) => [`media/${clip}.mp4`, `media/${clip}.webp`]);
 

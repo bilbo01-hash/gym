@@ -101,6 +101,6 @@ export function showTechnique(exercise, name = exercise.name) {
         muscleList('Hilfsmuskeln', secondary, 'helper'))),
     media && h('section', { class: 'guide' }, h('h3', {}, 'Ausführung'), h('ol', {}, media.steps.map((step) => h('li', {}, step)))),
     media && h('section', { class: 'guide' }, h('h3', {}, 'Tipps'), h('ul', {}, media.tips.map((tip) => h('li', {}, tip)))),
-    !media && h('p', { class: 'muted' }, 'Zu dieser Übung gibt es noch keine Animation und keine Anleitung.'),
+    !media && h('p', { class: 'muted' }, 'Zu dieser Übung gibt es keine Animation und keine Anleitung.'),
   ].filter(Boolean), { tall: true });
 }

@@ -4,8 +4,8 @@ Trainings-App als PWA für das iPhone. Komplett auf Deutsch, offline, ohne Login
 Der Besitzer programmiert kaum: technische Entscheidungen selbst treffen und kurz auf Deutsch erklären.
 Dieses Repository ist öffentlich. Keine persönlichen Angaben und keine Trainingsdaten hineinschreiben.
 
-**Laufende Aufgabe: Animationen und Muskeln. Etappe 1 (fünf Übungen) ist gebaut, der Besitzer testet sie auf dem iPhone.
-Erst nach seinem OK die übrigen 46 Übungen einbauen. Zuerst [PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md) lesen.**
+Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und Zuordnungen stehen in
+[PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md). Vor Änderungen an `js/media.js` oder `media/` dort nachlesen.
 
 ## Feste Regeln
 
@@ -16,6 +16,7 @@ Erst nach seinem OK die übrigen 46 Übungen einbauen. Zuerst [PLAN-ANIMATIONEN.
    - Der Datenbankname `gym-app` bleibt für immer gleich. Die Web-Adresse auch: An ihr hängen die Daten.
 2. **Jeder Satz ist ein eigener Datensatz** und wird sofort gespeichert. Erfolg erst zeigen, wenn die Datenbank bestätigt hat.
 3. **Übungs-IDs im Katalog nie ändern oder wiederverwenden.** Neue Übungen anhängen und `CATALOG_VERSION` erhöhen.
+   Jede neue Übung braucht auch einen Eintrag in `js/media.js` (wird von `tests/` geprüft).
 4. Trainings enthalten eine Kopie des Plantags. Planänderungen ändern den Verlauf nie.
 5. Oberfläche: große Tasten (mindestens 44 px, wichtige 52 px und mehr), wichtige Aktionen unten, dunkel, wenig Tippen.
 6. Texte immer über `h()` einsetzen, nie Nutzertext als HTML.
@@ -47,14 +48,15 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
 - Repository: https://github.com/bilbo01-hash/gym
 - Vom Besitzer auf dem iPhone ausprobiert: Installation und Offline-Start bestätigt, sonst fiel nichts auf.
-- **Version 1.1.0 (Testversion):** Animationen, „Technik“ und Vorschaubilder für die fünf Übungen von Oberkörper A,
+- **Version 1.1.0:** Animationen, „Technik“ und Vorschaubilder für die fünf Übungen von Oberkörper A,
   Körperfigur für alle Übungen und Trainingstage. Am PC getestet, auch offline und als Update von 1.0.0 mitten im Training.
-  Auf dem iPhone noch nicht geprüft.
+  Vom Besitzer auf dem iPhone getestet: „Alles passt“ (Prüfliste in `PLAN-ANIMATIONEN.md`).
+- **Version 1.2.0:** Animationen und Anleitungen für alle 51 Übungen. Am PC getestet: jede Übung angesehen, offline,
+  Update von 1.1.0 mitten im Training, Export und Import. Welche Version online ist, zeigt `version.js` unter der App-Adresse.
 
 ## Offene Punkte
 
-- Animationen: iPhone-Test des Besitzers und sein OK (Prüfliste in `PLAN-ANIMATIONEN.md`), dann die übrigen 46 Übungen.
-  Unsichere Zuordnungen und technische Fragen dazu stehen in `PLAN-ANIMATIONEN.md`.
+- Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
   und bei Stummschaltung, Export über „Teilen“ und Import. Bei Meldungen dazu zuerst dort suchen.
 
@@ -95,7 +97,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
 - `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation und Fenster „Technik“)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung und Symbole, `icons/` App-Symbole
-- `PLAN-ANIMATIONEN.md` Plan, Prüfliste und Zuordnungsliste für die laufende Aufgabe
+- `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
 ## Datenmodell (Version 1)
 
