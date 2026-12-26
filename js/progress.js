@@ -188,3 +188,11 @@ export function curve(sessions, exercise, { period = 'alles', today, options = D
   }).filter((p) => p.date >= from);
   return { axis, points };
 }
+
+// Kleine Kurve im Trainingstag: die letzten drei Monate. null, wenn es dafür zu wenige Trainings gibt.
+export function trend(sessions, exercise, today) {
+  const { axis, points } = curve(sessions, exercise, { period: '3m', today });
+  if (points.length < 2) return null;
+  const values = points.map((p) => p.value);
+  return { axis, values, gain: round(values.at(-1) - values[0]) };
+}

@@ -38,7 +38,7 @@ const whole = (text) => {
 const toggled = (list, id) => (list.includes(id) ? list.filter((e) => e !== id) : [...list, id]);
 const chip = (label, pressed, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(pressed), onclick }, label);
 
-// Liefert die Eingabefelder. Änderungen landen in wishes und in der Datenbank. saved() wartet, bis alles gespeichert ist.
+// Liefert die Eingabefelder in Gruppen (sections). Änderungen landen in wishes und in der Datenbank. saved() wartet, bis alles gespeichert ist.
 export function wishesForm(wishes, exercises, { withDays = false } = {}) {
   let queue = Promise.resolve();
   const save = () => {
@@ -105,10 +105,9 @@ export function wishesForm(wishes, exercises, { withDays = false } = {}) {
   ]);
 
   return {
-    elements: [
+    sections: [
       withDays && days,
-      h('h3', {}, 'Dauer pro Training'),
-      range({ step: 5, min: 10, max: 240, unit: 'min', mode: 'numeric' }, 'Dauer', 'minMinutes', 'maxMinutes'),
+      [h('h3', {}, 'Dauer pro Training'), ...range({ step: 5, min: 10, max: 240, unit: 'min', mode: 'numeric' }, 'Dauer', 'minMinutes', 'maxMinutes')],
       areas, sets, equipment, excluded,
     ].filter(Boolean),
     saved: () => queue,
@@ -119,6 +118,6 @@ export function editWishes(wishes, exercises) {
   const form = wishesForm(structuredClone(wishes), exercises);
   return openSheet('Deine Wünsche', (close) => h('div', { class: 'form' },
     h('p', { class: 'muted' }, 'Der Coach richtet sich bei allen Plänen danach.'),
-    form.elements,
+    form.sections,
     button('Fertig', () => close(), 'primary')), { tall: true }).then(form.saved);
 }

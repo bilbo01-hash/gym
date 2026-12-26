@@ -1,6 +1,6 @@
 // Übersicht „Fortschritt“, Kurve und Rekorde einer Übung, dazu Texte und Bausteine für Training und Verlauf.
 import { dayTime, formatDate, formatDay, formatLoad, formatLongDay, formatMonth, formatMonthName, formatNumber, formatRange, formatReps, formatSet, isAssisted, isBodyweight, isHold, plural } from '../format.js';
-import { curve, findRecords, nextTarget, notedRaise, pendingQuestion, PERIODS, recordIn, sessionsFor } from '../progress.js';
+import { curve, findRecords, nextTarget, notedRaise, pendingQuestion, PERIODS, recordIn, sessionsFor, trend } from '../progress.js';
 import { answerClean, getOptions, loadSessions, sessionsOf } from '../progress-store.js';
 import { mondayOf } from '../streak.js';
 import { exerciseMap, getExercise, localDate } from '../store.js';
@@ -180,6 +180,27 @@ function chart({ axis, points }, exercise, selected, onselect) {
   });
   const plot = h('div', { class: 'plot' }, svg, columns);
   return h('div', { class: 'chart' }, plot);
+}
+
+// Kleine Kurve für eine Zeile, mit dem Zuwachs darunter. Bei einem Rückgang steht dort nichts.
+export function sparkline(sessions, exercise, today) {
+  const data = trend(finished(sessions), exercise, today);
+  if (!data) return null;
+  const { axis, values, gain } = data;
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const x = (i) => 2 + (i / (values.length - 1)) * 56;
+  const y = (value) => (high === low ? 12 : 21 - ((value - low) / (high - low)) * 18);
+  const svg = document.createElementNS(PATH, 'svg');
+  svg.setAttribute('viewBox', '0 0 62 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(PATH, 'polyline');
+  line.setAttribute('points', values.map((value, i) => `${x(i)},${y(value)}`).join(' '));
+  const end = document.createElementNS(PATH, 'circle');
+  for (const [key, value] of [['cx', x(values.length - 1)], ['cy', y(values.at(-1))], ['r', 3]]) end.setAttribute(key, value);
+  svg.append(line, end);
+  const unit = axis === 'weight' ? 'kg' : isHold(exercise) ? 's' : 'Wdh.';
+  const text = gain < 0 ? '' : gain === 0 ? 'gleich' : axis === 'weight' && isAssisted(exercise) ? 'weniger Hilfe' : `+${formatNumber(gain)} ${unit}`;
+  return h('span', { class: 'spark' }, svg, text && h('span', { class: 'muted' }, text));
 }
 
 let period = '3m';

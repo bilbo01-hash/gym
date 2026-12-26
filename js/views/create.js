@@ -5,7 +5,7 @@ import { getWishes, saveWishes } from '../coach-store.js';
 import { formatTarget } from '../format.js';
 import { addPlan, exerciseMap, newId, swapItem } from '../store.js';
 import { askText, button, card, emptyState, h, header, openSheet, row, safely, toast } from '../ui.js';
-import { areaRows, dayRow, ratioRow } from './coach.js';
+import { areaCard, dayRow, ratioRow } from './coach.js';
 import { pickExercise } from './exercises.js';
 import { withTechnique } from './technique.js';
 import { wishesForm } from './wishes.js';
@@ -44,11 +44,11 @@ function showForm(root, exercises, wishes) {
     if (!root.isConnected) return;
     showDraft(root, exercises);
     toTop(root);
-  }), 'primary');
+  }), 'primary big');
   root.replaceChildren(
-    ...header('Plan erstellen', { back: '#/plaene' }),
+    ...header('Plan erstellen', { back: '#/plaene', sub: 'Coach' }),
     h('p', { class: 'muted' }, 'Sag dem Coach, was du möchtest. Er macht daraus einen Entwurf, den du noch ändern kannst. Deine vorhandenen Pläne bleiben, wie sie sind.'),
-    h('div', { class: 'form' }, form.elements),
+    ...form.sections.map((section) => card('', section)),
     h('p', { class: 'muted' }, 'Tipp: Übungen, die du gern machst, kannst du unter „Übungen“ als Favorit merken. Der Coach nimmt sie dann bevorzugt.'),
     h('div', { class: 'bottom-action' }, start));
 }
@@ -109,15 +109,13 @@ function showDraft(root, exercises) {
     location.hash = `#/plaene/${saved.id}`;
   });
 
-  const dayList = (day) => [
-    h('div', { class: 'list' },
+  const dayList = (day) => card('rows', h('div', { class: 'list' },
       dayRow(result.days.find((d) => d.id === day.id), exercises, wishes),
       day.items.map((item) => {
         const exercise = exercises.get(item.exerciseId);
         return withTechnique(exercise, exercise.name, row(exercise.name, formatTarget(item, exercise), swap(item),
           { trailing: h('span', { class: 'row-action' }, 'Tauschen'), label: `${exercise.name} tauschen` }));
-      })),
-  ];
+      })));
 
   root.replaceChildren(
     ...header('Dein Entwurf', { back: '#/plaene', sub: 'Noch nicht gespeichert', action: button('Wünsche', back, 'quiet', { 'aria-label': 'Wünsche ändern' }) }),
@@ -132,12 +130,10 @@ function showDraft(root, exercises) {
     ...verdict.notes.map((text) => h('p', { class: 'muted' }, text)),
     ...(plan.days.length ? [
       h('h2', {}, 'Tage'),
-      ...plan.days.flatMap(dayList),
-      h('h2', {}, 'Sätze pro Woche'),
-      areaRows(plan, result, exercises, wishes),
-      h('h2', {}, 'Drücken und Ziehen'),
-      h('div', { class: 'list' }, ratioRow(plan, result)),
+      ...plan.days.map(dayList),
+      areaCard(plan, result, exercises, wishes),
+      card('sets-card', h('h2', {}, 'Drücken und Ziehen'), h('div', { class: 'list' }, ratioRow(plan, result))),
       h('p', { class: 'muted disclaimer' }, 'Das sind Orientierungswerte, kein Ersatz für Trainer oder Arzt. Bei Schmerzen nicht weitertrainieren.'),
-      h('div', { class: 'bottom-action' }, button('Plan speichern', save, 'primary')),
+      h('div', { class: 'bottom-action' }, button('Plan speichern', save, 'primary big')),
     ] : [button('Wünsche ändern', back, 'primary')]));
 }

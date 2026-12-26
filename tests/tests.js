@@ -1228,6 +1228,13 @@ test('Kurve: Treppe, Steigerungen und Zeiträume', () => {
   equal(help.points.map((p) => [p.value, p.raised]), [[-20, false], [-15, true]], 'weniger Hilfe geht nach oben');
 });
 
+test('Kleine Kurve im Trainingstag', () => {
+  const list = history([1, 1, [50, 7]], [20, 1, [60, 7]], [21, 1, [57.5, 7]], [22, 1, [62.5, 7]]);
+  equal(progress.trend(list, PRESS, dayIn(22, 1)), { axis: 'weight', values: [60, 57.5, 62.5], gain: 2.5 }, 'nur die letzten drei Monate');
+  equal(progress.trend(list.slice(0, 3), PRESS, dayIn(21, 1)).gain, -2.5);
+  equal(progress.trend(list.slice(0, 1), PRESS, dayIn(1, 1)), null, 'ein Training ist noch keine Kurve');
+});
+
 test('Fortschritt: Texte', () => {
   const text = (sessions, day, more = {}) => targetText(target(sessions, day, more), RANGE, more.exercise ?? PRESS, dayIn(...day));
   equal(text(history([1, 1, [60, 7]]), [2, 1]), 'Heute 60 kg × 8, letztes Mal 7');

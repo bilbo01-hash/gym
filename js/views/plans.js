@@ -1,43 +1,78 @@
 import { bodyFigure, dayMuscles } from '../body.js';
-import { forgetPlan } from '../coach-store.js';
-import { formatDuration, formatTarget, isHold, parseDuration, parseNumber, plural } from '../format.js';
-import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan, swapItem } from '../store.js';
-import { askText, button, confirmSheet, emptyState, h, header, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
+import { analyse, hintsOf, minutesOf } from '../coach.js';
+import { forgetPlan, getIgnored, getWishes } from '../coach-store.js';
+import { formatDuration, formatRange, formatTarget, isHold, parseDuration, parseNumber, plural } from '../format.js';
+import { loadSessions } from '../progress-store.js';
+import { activatePlan, activeWorkout, createPlan, deletePlan, exerciseMap, getPlan, listPlans, localDate, newId, newItem, savePlan, startWorkout, swapItem } from '../store.js';
+import { askText, button, card, confirmSheet, emptyState, h, header, icon, iconButton, openSheet, row, safely, stepper, toast, topBar } from '../ui.js';
 import { pickExercise } from './exercises.js';
-import { withTechnique } from './technique.js';
+import { openProgress, sparkline } from './progress.js';
+import { showTechnique, withTechnique } from './technique.js';
 
 const move = (list, from, to) => {
   if (to < 0 || to >= list.length) return;
   list.splice(to, 0, ...list.splice(from, 1));
 };
 
-// Karte eines Trainingstags mit Körperfigur.
-function dayCard(day, exercises, target) {
-  const names = day.items.map((i) => exercises.get(i.exerciseId)?.name ?? 'Unbekannte Übung').join(', ');
-  const element = row(day.name, [h('span', {}, plural(day.items.length, 'Übung', 'Übungen')), names && h('span', { class: 'card-names' }, names)],
-    target, { trailing: bodyFigure(dayMuscles(day.items, exercises)) });
-  element.classList.add('day-card');
-  return element;
+const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+export const daySize = (items) => `${plural(items.length, 'Übung', 'Übungen')}${items.length ? `, ca. ${minutesOf(items)} min` : ''}`;
+
+// Kopf eines Trainingstags: Name und Zusatz links, Körperfigur rechts. title ist eine fertige Überschrift.
+export const dayHead = (title, sub, items, exercises, kicker) => h('div', { class: 'day-head' },
+  h('div', {}, kicker && h('p', { class: 'kicker' }, kicker), title, h('p', { class: 'muted' }, sub)),
+  bodyFigure(dayMuscles(items, exercises)));
+
+let cameFrom = null; // wohin „Zurück“ in der Ansicht eines Trainingstags führt
+export function openDay(planId, dayId) {
+  cameFrom = location.hash;
+  location.hash = `#/plaene/${planId}/${dayId}`;
+}
+
+// Kacheln aller Tage mit Körperfigur, Name und Wochentag. Ohne Wochentag steht dort die Zahl der Übungen.
+const dayTiles = (plan, exercises) => {
+  const tiles = h('div', { class: 'day-tiles' }, plan.days.map((day) => h('button', {
+    type: 'button', class: 'day-tile', onclick: () => openDay(plan.id, day.id),
+  }, bodyFigure(dayMuscles(day.items, exercises)), h('span', { class: 'day-name' }, day.name),
+  h('span', { class: 'muted' }, day.weekdays?.length ? day.weekdays.map((n) => WEEKDAYS[n - 1].slice(0, 2)).join(', ') : plural(day.items.length, 'Übung', 'Übungen')))));
+  tiles.style.setProperty('--columns', { 1: 1, 2: 2, 4: 2 }[plan.days.length] ?? 3);
+  return tiles;
+};
+
+// Zeile „Plan prüfen“ mit der Zahl der offenen Hinweise. Ohne Übungen gibt es nichts zu prüfen.
+async function checkRow(plan, exercises) {
+  if (!plan.days.some((d) => d.items.length)) return null;
+  const [wishes, ignored] = await Promise.all([getWishes(), getIgnored(plan.id)]);
+  const result = analyse(plan, exercises, wishes);
+  const count = hintsOf(result, ignored).open.length + result.missing.length;
+  return h('a', { class: 'check-row', href: `#/coach/${plan.id}` }, h('span', {}, 'Plan prüfen'),
+    h('span', { class: count ? 'check-count open' : 'check-count' }, count ? plural(count, 'Hinweis', 'Hinweise') : 'Keine Hinweise', icon('next')));
 }
 
 export async function renderPlans(root) {
-  const plans = await listPlans();
+  await queue;
+  const [plans, exercises] = await Promise.all([listPlans(), exerciseMap()]);
   const create = safely(async () => {
     const name = await askText('Neuer Plan', '', 'Name des Plans', 'Anlegen');
     if (name) location.hash = `#/plaene/${(await createPlan(name)).id}`;
   });
+  const active = plans.find((p) => p.active);
   root.replaceChildren(
     header('Pläne'),
-    plans.length
-      ? h('div', { class: 'list' }, plans.map((plan) => row(plan.name,
-        `${plan.active ? 'Aktiver Plan · ' : ''}${plural(plan.days.length, 'Tag', 'Tage')}`, `#/plaene/${plan.id}`)))
-      : emptyState('Du hast noch keinen Plan. Lege einen an, dann kannst du trainieren.'),
+    active ? card('',
+      h('a', { class: 'plan-head', href: `#/plaene/${active.id}` }, h('h2', {}, active.name), h('span', { class: 'tag' }, 'Aktiv')),
+      active.days.length ? dayTiles(active, exercises) : h('p', { class: 'muted' }, 'Noch keine Tage. Tippe auf den Namen, um den Plan zu füllen.'),
+      await checkRow(active, exercises)) : '',
+    ...plans.filter((p) => p !== active).map((plan) =>
+      row(plan.name, plural(plan.days.length, 'Tag', 'Tage'), `#/plaene/${plan.id}`, { boxed: true })),
+    plans.length ? '' : emptyState('Du hast noch keinen Plan. Lege einen an, dann kannst du trainieren.'),
     h('div', { class: 'bottom-action stack' },
-      button('Plan vom Coach erstellen lassen', () => { location.hash = '#/erstellen'; }, 'primary'),
-      button('Leeren Plan anlegen', create)));
+      button('Plan vom Coach erstellen lassen', () => { location.hash = '#/erstellen'; }, 'primary big'),
+      button('Leeren Plan anlegen', create, 'secondary big')));
 }
 
 export async function renderPlan(root, planId) {
+  await queue;
   const [plan, exercises] = await Promise.all([getPlan(planId), exerciseMap()]);
   if (!plan) { location.replace('#/plaene'); return; }
   const redraw = () => renderPlan(root, planId);
@@ -53,7 +88,8 @@ export async function renderPlan(root, planId) {
     const day = { id: newId(), name, items: [] };
     plan.days.push(day);
     await savePlan(plan);
-    location.hash = `#/plaene/${plan.id}/${day.id}`;
+    cameFrom = `#/plaene/${plan.id}`;
+    location.hash = `#/plaene/${plan.id}/${day.id}/aendern`;
   });
   const activate = safely(async () => {
     await activatePlan(plan.id);
@@ -71,18 +107,16 @@ export async function renderPlan(root, planId) {
 
   root.replaceChildren(
     ...header(plan.name, { back: '#/plaene', sub: plan.active ? 'Aktiver Plan' : null, action: button('Umbenennen', rename, 'quiet') }),
-    !plan.active ? button('Diesen Plan verwenden', activate, 'primary') : '',
-    button('Plan prüfen', () => { location.hash = `#/coach/${plan.id}`; }),
-    h('h2', {}, 'Tage'),
-    plan.days.length
-      ? h('div', { class: 'cards' }, plan.days.map((day) => dayCard(day, exercises, `#/plaene/${plan.id}/${day.id}`)))
-      : emptyState('Noch keine Tage.'),
+    !plan.active ? button('Diesen Plan verwenden', activate, 'primary big') : '',
+    card('', h('h2', {}, 'Tage'),
+      plan.days.length ? dayTiles(plan, exercises) : h('p', { class: 'muted' }, 'Noch keine Tage.'),
+      await checkRow(plan, exercises)),
     button('Tag hinzufügen', addDay),
-    h('h2', {}, 'Geplante Einheiten pro Woche'),
-    stepper({
-      label: 'Einheiten', value: plan.sessionsPerWeek, min: 1, max: 14, mode: 'numeric',
-      onchange: safeSave(plan, (value) => { plan.sessionsPerWeek = Math.round(value); }),
-    }),
+    card('', h('h2', {}, 'Geplante Einheiten pro Woche'),
+      stepper({
+        label: 'Einheiten', value: plan.sessionsPerWeek, min: 1, max: 14, mode: 'numeric',
+        onchange: safeSave(plan, (value) => { plan.sessionsPerWeek = Math.round(value); }),
+      })),
     button('Plan löschen', erase, 'quiet danger-text'));
 }
 
@@ -101,8 +135,6 @@ function safeSave(plan, change) {
   };
 }
 
-const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-
 // weekdays: Liste aus 1 (Montag) bis 7 (Sonntag). Reihenfolge und Häufigkeit der Tage ändert das nicht.
 function weekdayPicker(plan, day) {
   const toggle = safeSave(plan, (n) => {
@@ -118,12 +150,53 @@ function weekdayPicker(plan, day) {
   }, name.slice(0, 2))));
 }
 
+// Ansicht eines Trainingstags: Übungen mit kleiner Kurve und „Training starten“. Geändert wird hinter „Ändern“.
 export async function renderDay(root, planId, dayId) {
+  await queue;
+  const [plan, exercises, running, sessions] = await Promise.all([getPlan(planId), exerciseMap(), activeWorkout(), loadSessions()]);
+  const day = plan?.days.find((d) => d.id === dayId);
+  if (!day) { location.replace(plan ? `#/plaene/${planId}` : '#/plaene'); return; }
+  const today = localDate();
+  const change = `#/plaene/${planId}/${dayId}/aendern`;
+  const back = cameFrom ?? `#/plaene/${planId}`;
+
+  const line = (item) => {
+    const exercise = exercises.get(item.exerciseId);
+    const name = exercise?.name ?? 'Unbekannte Übung';
+    const done = sessions.get(item.exerciseId);
+    const trained = exercise && done?.some((s) => s.done);
+    const spark = trained && sparkline(done, exercise, today);
+    return withTechnique(exercise, name, row(name, `${item.sets} × ${formatRange(item, exercise)}`,
+      () => (trained ? openProgress(item.exerciseId) : showTechnique(exercise, name)),
+      { trailing: spark || '', label: `${name}, ${trained ? 'Fortschritt' : 'Technik'} zeigen` }));
+  };
+  const start = safely(async () => {
+    await startWorkout(plan, day);
+    location.hash = '#/workout';
+  });
+  const activate = safely(async () => {
+    await activatePlan(plan.id);
+    toast('Dieser Plan ist jetzt aktiv');
+    if (root.isConnected) await renderDay(root, planId, dayId);
+  });
+  const action = running ? button('Training fortsetzen', () => { location.hash = '#/workout'; }, 'primary big')
+    : !day.items.length ? button('Übungen hinzufügen', () => { location.hash = change; }, 'primary big')
+      : plan.active ? button('Training starten', start, 'primary big')
+        : [h('p', { class: 'muted' }, 'Trainieren kannst du mit dem aktiven Plan.'), button('Diesen Plan verwenden', activate, 'secondary big')];
+
+  root.replaceChildren(
+    topBar(plan.name, { back, action: h('a', { class: 'btn quiet small', href: change }, 'Ändern') }),
+    dayHead(h('h1', {}, day.name), daySize(day.items), day.items, exercises),
+    day.items.length ? card('rows', h('div', { class: 'list' }, day.items.map(line))) : emptyState('Noch keine Übungen an diesem Tag.'),
+    h('div', { class: 'bottom-action stack' }, action));
+}
+
+export async function renderDayEdit(root, planId, dayId) {
   await queue;
   const [plan, exercises] = await Promise.all([getPlan(planId), exerciseMap()]);
   const day = plan?.days.find((d) => d.id === dayId);
   if (!day) { location.replace(plan ? `#/plaene/${planId}` : '#/plaene'); return; }
-  const redraw = () => renderDay(root, planId, dayId);
+  const redraw = () => renderDayEdit(root, planId, dayId);
   const saveAndRedraw = async () => { await savePlan(plan); await redraw(); };
 
   const rename = safely(async () => {
@@ -185,25 +258,25 @@ export async function renderDay(root, planId, dayId) {
     }
     if (action === 'remove') day.items = day.items.filter((i) => i !== item);
     if (action) await savePlan(plan);
-    if (root.isConnected && location.hash === `#/plaene/${planId}/${dayId}`) await redraw();
+    if (root.isConnected && location.hash === `#/plaene/${planId}/${dayId}/aendern`) await redraw();
   }
 
   root.replaceChildren(
-    ...header(day.name, { back: `#/plaene/${planId}`, sub: plan.name, action: button('Umbenennen', rename, 'quiet') }),
+    ...header(day.name, { back: `#/plaene/${planId}/${dayId}`, sub: 'Tag ändern', action: button('Umbenennen', rename, 'quiet') }),
     day.items.length
-      ? h('div', { class: 'list' }, day.items.map((item, i) => {
+      ? card('rows', h('div', { class: 'list' }, day.items.map((item, i) => {
         const name = exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung';
         const shift = (offset) => safely(async () => { move(day.items, i, i + offset); await saveAndRedraw(); });
         return withTechnique(exercises.get(item.exerciseId), name,
           row(name, formatTarget(item, exercises.get(item.exerciseId)), safely(() => edit(item)), { trailing: '' }),
           iconButton('up', `${name} nach oben`, shift(-1), { disabled: i === 0 }),
           iconButton('down', `${name} nach unten`, shift(1), { disabled: i === day.items.length - 1 }));
-      }))
+      })))
       : emptyState('Noch keine Übungen an diesem Tag.'),
     button('Übung hinzufügen', add, day.items.length ? 'secondary' : 'primary'),
-    h('h2', {}, 'Wochentage (freiwillig)'),
-    h('p', { class: 'muted' }, 'Hilft dem Coach zu erkennen, ob ein Muskel an zwei Tagen hintereinander dran ist.'),
-    weekdayPicker(plan, day),
+    card('', h('h2', {}, 'Wochentage (freiwillig)'),
+      h('p', { class: 'muted' }, 'Hilft dem Coach zu erkennen, ob ein Muskel an zwei Tagen hintereinander dran ist.'),
+      weekdayPicker(plan, day)),
     plan.days.length > 1
       ? h('div', { class: 'pair' },
         button('Tag früher', moveDay(-1), 'secondary', { disabled: plan.days[0] === day }),

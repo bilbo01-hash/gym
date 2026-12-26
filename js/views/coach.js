@@ -1,12 +1,13 @@
 // Bildschirm „Plan prüfen“. Gerechnet wird in coach.js, die Grenzwerte stehen in coach-rules.js.
 import { analyse, areaName, compare, describeChange, describeProblem, formatSets, hintsOf, sourcesOf, suggest } from '../coach.js';
-import { LIMITS, OTHER_AREAS, SHARE, STATUS, SUGGESTIONS } from '../coach-rules.js';
+import { AREAS, LIMITS, OTHER_AREAS, SHARE, STATUS, SUGGESTIONS } from '../coach-rules.js';
 import { applyToPlan, getIgnored, getWishes, ignoreHint, lastStep, saveWishes, showIgnored, undoLast } from '../coach-store.js';
 import { formatDuration, formatNumber, plural } from '../format.js';
 import { exerciseMap, getPlan, saveExercise } from '../store.js';
 import { button, card, emptyState, h, header, icon, openSheet, row, safely, toast } from '../ui.js';
 import { musclePicker } from './exercises.js';
 import { pendingSaves } from './plans.js';
+import { exerciseThumb } from './technique.js';
 import { editWishes, wishesText } from './wishes.js';
 
 const info = (text) => h('p', { class: 'muted' }, text);
@@ -34,10 +35,12 @@ const often = (frequency) => `${formatNumber(frequency)}-mal`;
 const perWeek = (plan, result) =>
   `${plural(result.days.length, 'Trainingstag', 'Trainingstage')} bei ${plural(plan.sessionsPerWeek, 'Einheit', 'Einheiten')} pro Woche: Jeder Tag ist im Schnitt ${often(result.frequency)} pro Woche dran.`;
 
-function showArea(area, plan, result, exercises) {
+function showArea(area, plan, result, exercises, wishes) {
   const { sets, status } = result.areas[area] ?? result.other[area];
   const sources = sourcesOf(area, result, exercises);
+  const importance = wishes.focus.includes(area) ? 'einer deiner Schwerpunkte' : wishes.minor.includes(area) ? 'dir weniger wichtig' : null;
   openSheet(`So kommt ${areaName(area)} zustande`, () => [
+    importance && h('p', {}, `${areaName(area)} ist ${importance}.`),
     info(`Ein Satz zählt ${formatNumber(SHARE.primary)} für den Hauptmuskel und ${formatNumber(SHARE.secondary)} für einen Hilfsmuskel. ${perWeek(plan, result)}`),
     sources.length
       ? calculation(
@@ -110,14 +113,15 @@ const askMuscles = (exercise, wishes) => openSheet(exercise.name, (close) => {
 
 // ---- Zeilen mit Werten, auch für „Plan erstellen“ ----
 
-export const areaRows = (plan, result, exercises, wishes) => h('div', { class: 'list' }, Object.entries(result.areas).map(([id, { sets, status }]) => {
-  const importance = wishes.focus.includes(id) ? 'Schwerpunkt' : wishes.minor.includes(id) ? 'weniger wichtig' : null;
-  return explained(areaName(id), () => showArea(id, plan, result, exercises),
-    h('span', { class: 'value-head' },
-      h('span', {}, areaName(id), importance && h('span', { class: 'importance' }, importance)),
-      h('span', { class: 'value-number' }, formatSets(sets), badge(status))),
-    bar(sets, status));
-}));
+// Karte „Sätze pro Woche“: je Muskel Balken, Zahl und Urteil. Antippen zeigt die Rechnung.
+export const areaCard = (plan, result, exercises, wishes, note) => card('sets-card',
+  h('div', { class: 'card-title' }, h('h2', {}, 'Sätze pro Woche'), h('span', { class: 'muted' }, `Ziel ${LIMITS.weekGood}–${LIMITS.weekHigh}`)),
+  note && info(note),
+  h('div', {}, Object.entries(result.areas).map(([id, { sets, status }]) => h('button', {
+    type: 'button', class: 'area-row', 'aria-haspopup': 'dialog', 'aria-label': `${areaName(id)}: ${formatSets(sets)}, ${STATUS[status].label}. Rechnung zeigen`,
+    onclick: () => showArea(id, plan, result, exercises, wishes),
+  }, h('span', {}, areaName(id)), bar(sets, status), h('span', { class: `area-value ${status}` }, h('strong', {}, formatNumber(sets)), ` ${STATUS[status].label}`)))),
+  info('Tippe auf einen Muskel, um die Rechnung zu sehen.'));
 
 export function dayRow(day, exercises, wishes) {
   const [status, label] = day.minutes > wishes.maxMinutes ? ['viel', 'zu lang']
@@ -157,7 +161,19 @@ export async function renderCoach(root, planId) {
     }
   });
 
-  const hintCard = (problem) => {
+  // Höchstens zwei Muskeln und die Dauer, das Übrige zeigt die Vorschau. Der Muskel, um den es geht, steht vorn.
+  const effects = (problem, best) => {
+    const { areas, days } = compare(result, best.after);
+    const change = ({ from, to }) => Math.abs(to.sets - from.sets);
+    const shown = areas.filter(({ id }) => id in AREAS).sort((a, b) => (b.id === problem.area) - (a.id === problem.area) || change(b) - change(a)).slice(0, 2);
+    const value = (name, text) => h('div', {}, h('span', {}, name), h('strong', {}, text));
+    return h('div', { class: 'effects' },
+      shown.map(({ id, from, to }) => value(areaName(id), `${formatNumber(from.sets)} → ${formatNumber(to.sets)}`)),
+      value('Dauer', days.length === 1 ? `${days[0].from} → ${days[0].to} min` : days.length ? 'ändert sich' : 'bleibt gleich'));
+  };
+
+  // main: der wichtigste Hinweis steht hervorgehoben oben, mit Bild und Wirkung.
+  const hintCard = (problem, main = false) => {
     const { title, reason, compromise } = describeProblem(problem, result, wishes);
     const best = suggest(problem, plan, exercises, wishes, result);
     const text = best && describeChange(best.change, plan, exercises);
@@ -171,13 +187,26 @@ export async function renderCoach(root, planId) {
       }
     });
     const ignore = safely(async () => { await ignoreHint(planId, problem); await redraw(); });
+    const buttons = h('div', { class: best ? 'pair' : 'stack' },
+      best && button('Übernehmen', accept, 'primary', { 'aria-label': `Übernehmen: ${text}` }),
+      button('Ignorieren', ignore, 'secondary', { 'aria-label': `Hinweis ignorieren: ${title}` }));
+    if (main) {
+      const { change } = best ?? {};
+      const items = plan.days.flatMap((d) => d.items);
+      const exerciseId = change && (change.exerciseId ?? change.item?.exerciseId ?? items.find((i) => i.id === change.itemId)?.exerciseId);
+      return card('feature',
+        h('div', { class: 'hint-text' },
+          h('p', { class: 'kicker' }, best ? 'Wichtigster Vorschlag' : 'Wichtigster Hinweis'),
+          h('h2', {}, text ?? title),
+          h('div', { class: 'hint-reason' }, h('p', {}, best && h('strong', {}, `${title}. `), reason), exerciseId && exerciseThumb(exercises.get(exerciseId)))),
+        best ? effects(problem, best) : h('p', {}, compromise),
+        buttons);
+    }
     return card('',
       h('h3', {}, title),
       h('p', {}, reason),
       best ? h('p', { class: 'change' }, h('span', { class: 'muted' }, 'Vorschlag'), text) : h('p', { class: 'muted' }, compromise),
-      h('div', { class: best ? 'pair' : 'stack' },
-        best && button('Übernehmen', accept, 'primary', { 'aria-label': `Übernehmen: ${text}` }),
-        button('Ignorieren', ignore, 'secondary', { 'aria-label': `Hinweis ignorieren: ${title}` })));
+      buttons);
   };
 
   const questions = result.missing.map((id) => exercises.get(id)).map((exercise) => card('',
@@ -188,48 +217,48 @@ export async function renderCoach(root, planId) {
   const wishesRow = row('Deine Wünsche', wishesText(wishes), safely(async () => {
     await editWishes(wishes, exercises);
     await redraw();
-  }));
-  const [first, more] = [hints.open.slice(0, SUGGESTIONS.shown), hints.open.slice(SUGGESTIONS.shown)];
+  }), { boxed: true });
+  const [main, ...others] = hints.open;
+  const [next, more] = [others.slice(0, SUGGESTIONS.shown - 1), others.slice(SUGGESTIONS.shown - 1)];
   const later = h('div', { class: 'cards' });
-  const moreHints = h('details', { class: 'more', ontoggle: () => { if (moreHints.open && !later.firstChild) later.append(...more.map(hintCard)); } },
+  const moreHints = h('details', { class: 'more', ontoggle: () => { if (moreHints.open && !later.firstChild) later.append(...more.map((p) => hintCard(p))); } },
     h('summary', {}, plural(more.length, 'weiterer Hinweis', 'weitere Hinweise')), later);
 
   const back = `#/plaene/${plan.id}`;
   if (!result.days.length) {
-    root.replaceChildren(...header('Plan prüfen', { back, sub: plan.name }),
+    root.replaceChildren(...header('Plan-Check', { back, sub: plan.name }),
       emptyState('In diesem Plan sind noch keine Übungen. Füge zuerst welche hinzu, dann kann der Coach ihn prüfen.'),
       step ? button('Letzte Änderung rückgängig machen', undo) : '');
     return;
   }
+  const minutes = result.days.map((d) => d.minutes);
+  const [shortest, longest] = [Math.min(...minutes), Math.max(...minutes)];
   root.replaceChildren(
-    ...header('Plan prüfen', { back, sub: plan.name }),
-    wishesRow,
-    step ? card('',
+    ...header('Plan-Check', { back, sub: plan.name,
+      detail: `${plural(plan.sessionsPerWeek, 'Training', 'Trainings')} pro Woche, je ca. ${shortest === longest ? shortest : `${shortest}–${longest}`} min` }),
+    step ? card('tight',
       h('p', {}, h('span', { class: 'muted' }, 'Zuletzt übernommen: '), step.label), button('Rückgängig', undo)) : '',
-    h('h2', {}, 'Hinweise'),
-    h('div', { class: 'cards' }, questions, first.map(hintCard)),
-    hints.open.length || questions.length ? '' : h('p', { class: 'muted' }, 'Keine offenen Hinweise. Der Plan passt zu deinen Wünschen.'),
+    ...questions,
+    main ? hintCard(main, true) : questions.length ? '' : card('', h('h2', {}, 'Keine offenen Hinweise'), h('p', { class: 'muted' }, 'Der Plan passt zu deinen Wünschen.')),
+    areaCard(plan, result, exercises, wishes, result.missing.length > 0 && 'Achtung: Die Werte sind unvollständig.'),
+    wishesRow,
+
+    next.length ? h('h2', {}, 'Weitere Hinweise') : '',
+    ...next.map((p) => hintCard(p)),
     more.length ? moreHints : '',
     hints.ignored.length
       ? button(`${plural(hints.ignored.length, 'ignorierten Hinweis', 'ignorierte Hinweise')} wieder anzeigen`,
         safely(async () => { await showIgnored(planId); await redraw(); }), 'quiet')
       : '',
 
-    h('h2', {}, 'Sätze pro Woche'),
-    info(`Die Markierung im Balken zeigt den Sollbereich von ${LIMITS.weekGood} bis ${LIMITS.weekHigh} Sätzen.${result.missing.length ? ' Achtung: Die Werte sind unvollständig.' : ''}`),
-    areaRows(plan, result, exercises, wishes),
-    h('h3', {}, 'Weitere Muskeln, ohne Sollbereich'),
-    h('div', { class: 'list' }, Object.keys(OTHER_AREAS).map((id) => explained(areaName(id), () => showArea(id, plan, result, exercises),
-      h('span', { class: 'value-head' }, h('span', {}, areaName(id)), h('span', { class: 'value-number' }, formatSets(result.other[id].sets)))))),
-
-    h('h2', {}, 'Dauer pro Tag'),
-    h('div', { class: 'list' }, result.days.map((day) => dayRow(day, exercises, wishes))),
-
-    h('h2', {}, 'Drücken und Ziehen'),
-    h('div', { class: 'list' }, ratioRow(plan, result)),
+    card('sets-card', h('h2', {}, 'Dauer pro Tag'), h('div', { class: 'list' }, result.days.map((day) => dayRow(day, exercises, wishes)))),
+    card('sets-card', h('h2', {}, 'Drücken und Ziehen'), h('div', { class: 'list' }, ratioRow(plan, result))),
+    card('sets-card', h('h2', {}, 'Weitere Muskeln'), info('Für sie gibt es keinen Sollbereich.'),
+      h('div', { class: 'list' }, Object.keys(OTHER_AREAS).map((id) => explained(areaName(id), () => showArea(id, plan, result, exercises, wishes),
+        h('span', { class: 'value-head' }, h('span', {}, areaName(id)), h('span', { class: 'value-number' }, formatSets(result.other[id].sets))))))),
 
     result.uncounted.length ? h('h2', {}, 'Nicht mitgezählt') : '',
-    h('div', { class: 'list' }, result.uncounted.map((id) => row(exercises.get(id).name, 'Antippen, um Muskeln anzugeben',
-      safely(async () => { if (await askMuscles(exercises.get(id), wishes)) await redraw(); })))),
+    ...result.uncounted.map((id) => row(exercises.get(id).name, 'Antippen, um Muskeln anzugeben',
+      safely(async () => { if (await askMuscles(exercises.get(id), wishes)) await redraw(); }), { boxed: true })),
     h('p', { class: 'muted disclaimer' }, 'Das sind Orientierungswerte, kein Ersatz für Trainer oder Arzt. Bei Schmerzen nicht weitertrainieren.'));
 }

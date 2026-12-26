@@ -69,9 +69,9 @@ export function restBar() {
   return element;
 }
 
-// Kopf einer Seite. Mit back steht sub in der Leiste und der Titel darunter, sonst sub unter dem Titel.
-export function header(title, { back, action, sub } = {}) {
-  if (back) return [topBar(sub ?? '', { back, action }), h('h1', {}, title)];
+// Kopf einer Seite. Mit back steht sub in der Leiste und der Titel darunter, sonst sub unter dem Titel. detail: Zeile unter dem Titel.
+export function header(title, { back, action, sub, detail } = {}) {
+  if (back) return [topBar(sub ?? '', { back, action }), h('div', { class: 'top-text' }, h('h1', {}, title), detail && h('p', { class: 'muted' }, detail))];
   return h('header', { class: 'top' },
     h('div', { class: 'top-text' }, h('h1', {}, title), sub && h('p', { class: 'muted' }, sub)),
     action);

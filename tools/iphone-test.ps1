@@ -39,12 +39,13 @@ else{const foot=seen.at(-1);if(!near(foot?box(foot).bottom:box(v).bottom,H))e.pu
 for(const x of foot?.querySelectorAll('a span,button')??[])if(x.offsetHeight&&box(x).bottom>H-bottom)e.push('hinter Home-Strich: '+x.textContent);
 v.scrollTop=0;const first=v.querySelector('h1,.top,p');if(first&&box(first).top<top)e.push('oben verdeckt');
 v.scrollTop=1e6;const p=v.querySelector('.page')??v;const last=[...p.querySelectorAll('*')].filter(x=>x.offsetHeight&&!x.closest('details:not([open])')).reduce((m,x)=>Math.max(m,box(x).bottom),0);
-if(seen.length&&last>box(seen[0]).top+1)e.push('Inhalt hinter Leiste: '+last);v.scrollTop=0;}
+if(seen.length&&last>box(seen[0]).top+1)e.push('Inhalt hinter Leiste: '+last);
+if(!seen.length)for(const x of p.querySelectorAll('button,p'))if(x.offsetHeight&&!x.closest('details:not([open])')&&box(x).bottom>H-bottom)e.push('hinter Home-Strich: '+x.textContent);v.scrollTop=0;}
 if(document.documentElement.scrollWidth>innerWidth)e.push('zu breit');if(scrollY)e.push('Seite verschoben');return name+': '+(e.join('; ')||'ok');};
 const go=async(n)=>{location.hash='#/'+n;await w(450)};
 '@
   $all=$check+@'
-const out=[];for(const n of ['training','plaene','plaene/beispielplan','plaene/beispielplan/bp-ok-a','coach/beispielplan','erstellen','verlauf','fortschritt','fortschritt/brustpresse','uebungen','einstellungen']){await go(n);out.push(check(n,TOP,BOTTOM));}
+const out=[];for(const n of ['training','plaene','plaene/beispielplan','plaene/beispielplan/bp-ok-a','plaene/beispielplan/bp-ok-a/aendern','coach/beispielplan','erstellen','verlauf','fortschritt','fortschritt/brustpresse','uebungen','einstellungen']){await go(n);out.push(check(n,TOP,BOTTOM));}
 await go('uebungen');await tap('Eigene Übung');out.push(check('Fenster klein',TOP,BOTTOM));document.querySelector('dialog').close();
 document.querySelector('.list .row').click();await w(500);out.push(check('Fenster Technik',TOP,BOTTOM));document.querySelector('dialog')?.close();
 await go('training');await tap(document.querySelector('#view').innerText.includes('Training fortsetzen')?'Training fortsetzen':'Training starten');out.push(check('Training',TOP,BOTTOM));

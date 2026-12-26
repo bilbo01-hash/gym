@@ -9,7 +9,7 @@ import { renderCreate } from './views/create.js';
 import { renderExercises } from './views/exercises.js';
 import { renderHistory, renderHistoryEntry } from './views/history.js';
 import { renderHome } from './views/home.js';
-import { renderDay, renderPlan, renderPlans } from './views/plans.js';
+import { renderDay, renderDayEdit, renderPlan, renderPlans } from './views/plans.js';
 import { renderExerciseProgress, renderProgress } from './views/progress.js';
 import { renderSettings } from './views/settings.js';
 import { renderWorkout } from './views/workout.js';
@@ -30,7 +30,7 @@ const TABS = [
 const ROUTES = {
   training: [renderHome],
   workout: [renderWorkout],
-  plaene: [renderPlans, renderPlan, renderDay],
+  plaene: [renderPlans, renderPlan, renderDay, renderDayEdit], // …/Plan/Tag/aendern
   coach: [undefined, renderCoach],
   erstellen: [renderCreate],
   verlauf: [renderHistory, renderHistoryEntry],
@@ -47,7 +47,7 @@ let shownDate = localDate();
 
 async function navigate() {
   const [name, ...params] = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
-  const render = ROUTES[name]?.[params.length];
+  const render = params.length === 3 && params[2] !== 'aendern' ? null : ROUTES[name]?.[params.length];
   if (!render) { location.replace('#/training'); return; }
   const current = ++navigation;
   shownDate = localDate();
@@ -55,6 +55,7 @@ async function navigate() {
   cleanup?.();
   cleanup = null;
   document.body.classList.toggle('in-workout', name === 'workout');
+  document.body.classList.toggle('no-tabs', name === 'coach' || (name === 'plaene' && params.length === 2)); // Trainingstag und Plan-Check
   tabs.replaceChildren(...TABS.map(([id, label, symbol]) =>
     h('a', { href: `#/${id}`, 'aria-current': id === (PARENT[name] ?? name) ? 'page' : null }, icon(symbol), h('span', {}, label))));
   // Jede Ansicht zeichnet in ihren eigenen Rahmen, damit eine langsame alte keine neue überschreibt.

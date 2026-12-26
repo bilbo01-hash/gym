@@ -75,12 +75,15 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 
 - **Version 1.8.0:** Neues schwarz-blaues Design, Schritt 1 von 3: zentrale Werte, Schrift, Bausteine, Menüleiste, neue Animationen, Startseite,
   Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.9.0:** Neues Design, Schritt 2 von 3: Pläne mit Tageskacheln, neue Ansicht eines Trainingstags mit kleinen Kurven und „Training starten“,
+  Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Noch nicht veröffentlicht.
 
 ## Neues Design (in Arbeit)
 
 Vorlagen liegen nur lokal in `gym-design/` (von Git ausgeschlossen, **nie hochladen**). Der Besitzer hat den Plan bestätigt:
-1. Grundlage, Menüleiste, Startseite, Training mit Pause: fertig mit 1.8.0. Die übrigen Seiten haben schon die neuen Farben, aber noch die alte Anordnung.
-2. Pläne, Trainingstag (Ansicht mit „Training starten“, Bearbeiten hinter „Ändern“), Plan-Check, Coach. Danach öffnen die Kacheln der Startseite den Tag, bis dahin starten sie direkt.
+1. Grundlage, Menüleiste, Startseite, Training mit Pause: fertig mit 1.8.0. Die Seiten aus Schritt 3 haben schon die neuen Farben, aber noch die alte Anordnung.
+2. Pläne, Trainingstag (Ansicht `#/plaene/Plan/Tag`, Bearbeiten hinter „Ändern“ unter `…/aendern`), Plan-Check, Coach: fertig mit 1.9.0.
+   Die Kacheln der Startseite öffnen jetzt den Tag. Trainingstag und Plan-Check haben wie in der Vorlage keine Menüleiste (Klasse `no-tabs`).
 3. Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen, dann die Designregeln hier ergänzen.
 
 Schon jetzt gilt: Farben, Schriftgrößen, Abstände und Radien stehen nur oben in `css/app.css`. Karte, Knopf, Zeile und Kopfzeile kommen aus `js/ui.js`.
