@@ -341,7 +341,7 @@ test('Eigene Übung: Körperfigur statt Video, Name bleibt Text', async () => {
   equal([stage.querySelectorAll('video').length, stage.querySelectorAll('svg.body-figure').length], [0, 1]);
   const closed = showTechnique(own);
   const dialog = document.querySelector('dialog[open]');
-  equal([dialog.querySelector('h2').textContent, dialog.querySelectorAll('video, b').length], ['<b>Meine</b>', 0]);
+  equal([dialog.querySelector('h1').textContent, dialog.querySelectorAll('video, b').length], ['<b>Meine</b>', 0]);
   dialog.close();
   await closed;
 });
@@ -1235,6 +1235,26 @@ test('Kleine Kurve im Trainingstag', () => {
   equal(progress.trend(list.slice(0, 1), PRESS, dayIn(1, 1)), null, 'ein Training ist noch keine Kurve');
 });
 
+test('Linien hinter der Kurve: wenige runde Werte', () => {
+  equal(progress.ticks(50, 60, 'weight'), [50, 55, 60]);
+  equal(progress.ticks(50, 52.5, 'weight'), [50, 52.5]);
+  equal(progress.ticks(-20, -15, 'weight'), [-20, -17.5, -15], 'Hilfe in kg');
+  equal(progress.ticks(51, 52, 'weight'), [51, 52], 'keine runden Werte dazwischen');
+  equal(progress.ticks(7, 9, 'reps'), [7, 8, 9]);
+  equal(progress.ticks(60, 60, 'weight'), [60]);
+  for (const [low, high] of [[0, 300], [2.5, 97.5], [30, 180]]) {
+    equal(progress.ticks(low, high, 'weight').length <= 4, true, `${low} bis ${high}`);
+  }
+});
+
+test('Rekorde je Training: jede Übung zählt einmal, der Startwert nicht', () => {
+  const press = history([1, 1, [60, 7]], [2, 1, [62.5, 6], [62.5, 7]], [3, 1, [60, 6]]);
+  const other = history([1, 1, [40, 7]], [2, 1, [45, 7]]);
+  other.forEach((s, i) => { s.workoutId = press[i].workoutId; });
+  const counts = progress.countRecords(new Map([['a', press], ['b', other]]), new Map([['a', PRESS], ['b', PRESS]]));
+  equal(press.map((s) => counts.get(s.workoutId) ?? 0), [0, 2, 0]);
+});
+
 test('Fortschritt: Texte', () => {
   const text = (sessions, day, more = {}) => targetText(target(sessions, day, more), RANGE, more.exercise ?? PRESS, dayIn(...day));
   equal(text(history([1, 1, [60, 7]]), [2, 1]), 'Heute 60 kg × 8, letztes Mal 7');
@@ -1243,11 +1263,11 @@ test('Fortschritt: Texte', () => {
   equal(text(history([1, 1, [60, 8, true]]), [1, 3]), 'Diese Woche 60 kg, ab Montag 62,5 kg');
   equal(text([], [1, 1]), 'Erstes Mal: Wähle ein Gewicht für etwa 6 Wdh.');
   const line = (sessions, period = 'alles', today = dayIn(12, 1)) => progressText(sessions, PRESS, progress.DEFAULT_OPTIONS, { period, today });
-  equal(line(history([1, 1, [57.5, 8, true]], [10, 1, [62.5, 7]])), '+5 kg seit Januar, noch 1 Wiederholung bis zur nächsten Stufe');
+  equal(line(history([1, 1, [57.5, 8, true]], [10, 1, [62.5, 7]])), '+5 kg seit Januar, noch 1 Wdh. bis 65 kg');
   // Weniger Wiederholungen oder weniger Gewicht erscheinen nie als Rückschritt.
   const after = line(history([1, 1, [60, 8, true]], [2, 1, [62.5, 5]]));
-  equal(after, '+2,5 kg seit Januar, noch 3 Wiederholungen bis zur nächsten Stufe');
-  equal(line(history([1, 1, [62.5, 5]], [2, 1, [60, 7]])), '60 kg, noch 1 Wiederholung bis zur nächsten Stufe');
+  equal(after, '+2,5 kg seit Januar, noch 3 Wdh. bis 65 kg');
+  equal(line(history([1, 1, [62.5, 5]], [2, 1, [60, 7]])), '60 kg, noch 1 Wdh. bis 62,5 kg');
   equal(/[-−]\d|weniger|schlechter/.test(after), false);
 });
 

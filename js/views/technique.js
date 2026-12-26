@@ -2,7 +2,8 @@
 import { bodyFigure } from '../body.js';
 import { MUSCLES } from '../catalog.js';
 import { mediaFor } from '../media.js';
-import { button, h, icon, openSheet } from '../ui.js';
+import { button, card, h, icon, openSheet, roundButton } from '../ui.js';
+import { openProgress } from './progress.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -94,27 +95,26 @@ export const withTechnique = (exercise, name, ...rest) => h('div', { class: 'row
     exerciseThumb(exercise, { lazy: true })),
   rest);
 
-const muscleList = (title, ids, kind) => ids.length > 0 && h('div', {},
-  h('h3', { class: `muscle-title ${kind}` }, title),
+const muscleCard = (one, many, ids, kind) => ids.length > 0 && card(`tight muscle ${kind}`,
+  h('h2', {}, ids.length === 1 ? one : many),
   h('p', {}, ids.map((id) => MUSCLES[id]?.name ?? id).join(', ')));
 
-// footer(close) und lead(close) liefern auf Wunsch weitere Tasten am Ende und gleich unter der Animation.
-export function showTechnique(exercise, name = exercise.name, footer = () => null, lead = () => null) {
+// footer(close) liefert auf Wunsch weitere Tasten am Ende.
+export function showTechnique(exercise, name = exercise.name, footer = () => null) {
   const media = mediaFor(exercise?.id);
   const { primary = [], secondary = [] } = exercise ?? {};
   // Sonst holt iOS beim Schließen die Tastatur zurück und verschiebt die Liste.
   if (document.activeElement?.matches('input')) document.activeElement.blur();
-  return openSheet(name, (close) => [
-    media && animation(exercise),
-    lead(close),
-    h('section', { class: 'muscles' },
-      bodyFigure(exercise),
-      h('div', { class: 'muscle-lists' },
-        muscleList('Hauptmuskeln', primary, 'main'),
-        muscleList('Hilfsmuskeln', secondary, 'helper'))),
-    media && h('section', { class: 'guide' }, h('h3', {}, 'Ausführung'), h('ol', {}, media.steps.map((step) => h('li', {}, step)))),
-    media && h('section', { class: 'guide' }, h('h3', {}, 'Tipps'), h('ul', {}, media.tips.map((tip) => h('li', {}, tip)))),
-    !media && h('p', { class: 'muted' }, 'Zu dieser Übung gibt es keine Animation und keine Anleitung.'),
+  const onCurve = location.hash === `#/fortschritt/${encodeURIComponent(exercise?.id)}`; // dort ist man schon
+  return openSheet('Technik', (close) => [
+    animation(exercise),
+    h('div', { class: 'top' }, h('h1', {}, name),
+      exercise && !onCurve && roundButton('curve', 'Fortschritt und Rekorde', () => openProgress(exercise.id))),
+    (primary.length > 0 || secondary.length > 0) && h('div', { class: 'pair' },
+      muscleCard('Hauptmuskel', 'Hauptmuskeln', primary, 'main'), muscleCard('Hilfsmuskel', 'Hilfsmuskeln', secondary, 'helper')),
+    media && card('', h('ol', { class: 'steps', 'aria-label': 'Ausführung' }, media.steps.map((step) => h('li', {}, h('span', {}, step))))),
+    media && card('', h('h2', {}, 'Tipps'), h('ul', { class: 'tips' }, media.tips.map((tip) => h('li', {}, tip)))),
+    media ? card('figure-card', bodyFigure(exercise)) : h('p', { class: 'muted' }, 'Zu dieser Übung gibt es keine Animation und keine Anleitung.'),
     footer(close),
-  ].filter(Boolean), { tall: true });
+  ].filter(Boolean), { full: true, label: `Technik: ${name}` });
 }

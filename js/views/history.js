@@ -1,17 +1,20 @@
-import { formatDay, formatLength, formatLongDay, formatMonth, formatSet, formatTime, plural, startWeight } from '../format.js';
+import { formatDay, formatLength, formatLongDay, formatMonth, formatSet, formatShortMonth, formatTime, plural, startWeight } from '../format.js';
 import { addSet, deleteWorkout, exerciseMap, finishedWorkouts, getWorkout, setsOf, suggestSet } from '../store.js';
 import * as db from '../db.js';
-import { findRecords } from '../progress.js';
+import { countRecords, findRecords } from '../progress.js';
 import { getOptions, loadSessions } from '../progress-store.js';
 import { afterChange, getStreak } from '../streak-store.js';
-import { button, confirmSheet, emptyState, h, header, icon, row, safely, toast } from '../ui.js';
+import { button, card, confirmSheet, emptyState, h, header, icon, roundButton, row, safely, toast } from '../ui.js';
 import { openProgress, workoutSummary } from './progress.js';
 import { streakSection } from './streak.js';
 import { withTechnique } from './technique.js';
 import { editSet, enterSet } from './workout.js';
 
 export async function renderHistory(root) {
-  const [workouts, sets, streak] = await Promise.all([finishedWorkouts(), db.getAll('sets'), getStreak()]);
+  const [workouts, sets, streak, sessions, exercises, options] = await Promise.all([
+    finishedWorkouts(), db.getAll('sets'), getStreak(), loadSessions(), exerciseMap(), getOptions(),
+  ]);
+  const records = countRecords(sessions, exercises, options);
   const counts = new Map();
   for (const set of sets) counts.set(set.workoutId, (counts.get(set.workoutId) ?? 0) + 1);
   const months = new Map();
@@ -20,17 +23,27 @@ export async function renderHistory(root) {
     if (!months.has(key)) months.set(key, []);
     months.get(key).push(workout);
   }
+  const entry = (w) => {
+    const size = `${formatLength(w.finishedAt - w.startedAt)}, ${plural(counts.get(w.id) ?? 0, 'Satz', 'Sätze')}`;
+    const found = records.get(w.id) ? plural(records.get(w.id), 'Rekord', 'Rekorde') : '';
+    return row(w.dayName, size, `#/verlauf/${w.id}`, {
+      leading: h('span', { class: 'date-tile' }, h('strong', {}, String(new Date(w.startedAt).getDate())), h('span', {}, formatShortMonth(w.startedAt))),
+      trailing: found && h('span', { class: 'row-action' }, found),
+      label: [w.dayName, formatDay(w.startedAt), size, found].filter(Boolean).join(', '),
+    });
+  };
   root.replaceChildren(
-    header('Verlauf', { sub: workouts.length ? plural(workouts.length, 'Training', 'Trainings') : null }),
+    header('Verlauf'),
     ...streakSection(streak, () => renderHistory(root)),
-    workouts.length ? button('Fortschritt und Rekorde', () => { location.hash = '#/fortschritt'; }) : '',
+    workouts.length ? row('Fortschritt und Rekorde', 'Kurven und Bestwerte deiner Übungen', '#/fortschritt', { boxed: true }) : '',
     ...(workouts.length
-      ? [...months].flatMap(([month, entries]) => [
-        h('h2', {}, month),
-        h('div', { class: 'list' }, entries.map((w) => row(w.dayName,
-          `${formatDay(w.startedAt)} · ${plural(counts.get(w.id) ?? 0, 'Satz', 'Sätze')} · ${formatLength(w.finishedAt - w.startedAt)}`,
-          `#/verlauf/${w.id}`))),
-      ])
+      ? [
+        ...[...months].flatMap(([month, entries], i) => [
+          i ? h('h2', {}, month) : h('div', { class: 'section-head' }, h('h2', {}, 'Letzte Trainings'), h('span', { class: 'muted' }, month)),
+          card('rows', h('div', { class: 'list' }, entries.map(entry))),
+        ]),
+        h('p', { class: 'muted' }, `${plural(workouts.length, 'Training', 'Trainings')} insgesamt`),
+      ]
       : [emptyState('Hier erscheinen deine abgeschlossenen Trainings.', button('Zum Training', () => { location.hash = '#/training'; }, 'primary'))]));
 }
 
@@ -73,9 +86,9 @@ export async function renderHistoryEntry(root, id) {
       await redraw();
       await showChange(before);
     });
-    return h('section', { class: 'history-exercise' },
+    return card('tight',
       withTechnique(exercise, item.name, h('h2', {}, item.name),
-        exercise && own.length > 0 && button('Fortschritt', () => openProgress(exercise.id), 'quiet small', { 'aria-label': `Fortschritt: ${item.name}` })),
+        exercise && own.length > 0 && roundButton('curve', `Fortschritt: ${item.name}`, () => openProgress(exercise.id))),
       h('ol', { class: 'sets' }, own.map((set, n) => h('li', {}, h('button', {
         type: 'button', class: 'set', 'aria-label': `Satz ${n + 1}: ${formatSet(set, exercise)}${isRecord(set) ? ', Rekord' : ''}, bearbeiten`,
         onclick: safely(async () => {
@@ -94,5 +107,5 @@ export async function renderHistoryEntry(root, id) {
     h('p', { class: 'muted' }, `${formatTime(workout.startedAt)} bis ${formatTime(workout.finishedAt)} Uhr · ${formatLength(workout.finishedAt - workout.startedAt)} · ${plural(sets.length, 'Satz', 'Sätze')}`),
     workoutSummary(workout, exercises, sessions, options, redraw) ?? '',
     ...sections,
-    button('Training löschen', erase, 'quiet danger-text'));
+    button('Training löschen', erase, 'secondary danger-text'));
 }

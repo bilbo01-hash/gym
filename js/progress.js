@@ -30,6 +30,7 @@ const hasSteps = (set, exercise) =>
 
 const stepOf = (exercise) => (exercise?.step > 0 ? exercise.step : 2.5);
 const raised = (weight, step, exercise) => round(isAssisted(exercise) ? Math.max(0, weight - step) : weight + step);
+export const nextWeight = (weight, exercise) => raised(weight, stepOf(exercise), exercise);
 
 // ---- Obergrenze erreicht? ----
 
@@ -167,9 +168,30 @@ export function recordIn(records, workoutId) {
   return { ...own.at(-1), kind: own.some((r) => r.kind === 'weight') ? 'weight' : 'reps' };
 }
 
+// In wie vielen Übungen ein Training Rekorde brachte: workoutId → Anzahl. all: Übungs-ID → Trainings.
+export function countRecords(all, exercises, options) {
+  const counts = new Map();
+  for (const [id, sessions] of all) {
+    const own = findRecords(sessions, exercises.get(id), options).list.filter((r) => r.kind !== 'start');
+    for (const workoutId of new Set(own.map((r) => r.workoutId))) counts.set(workoutId, (counts.get(workoutId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 // ---- Kurve ----
 
-export const PERIODS = [['4w', '4 Wochen', 28], ['3m', '3 Monate', 92], ['1j', '1 Jahr', 365], ['alles', 'Alles', Infinity]];
+export const PERIODS = [['4w', '4 Wo.', 28, '4 Wochen'], ['3m', '3 Mon.', 92, '3 Monate'], ['1j', '1 Jahr', 365, '1 Jahr'], ['alles', 'Alles', Infinity, 'Alles']];
+
+// Zwei bis vier runde Werte für die Linien hinter der Kurve.
+export function ticks(low, high, axis) {
+  for (const step of axis === 'reps' ? [1, 2, 5, 10, 20, 50, 100] : [2.5, 5, 10, 20, 50, 100, 200]) {
+    const list = [];
+    for (let value = Math.ceil(low / step) * step; value <= high; value += step) list.push(value + 0);
+    if (list.length < 2) break;
+    if (list.length <= 4) return list;
+  }
+  return low === high ? [low] : [low, high];
+}
 
 // axis 'weight': Treppe aus Gewichten. axis 'reps': ohne Gewicht zählen Wiederholungen oder Sekunden.
 export function curve(sessions, exercise, { period = 'alles', today, options = DEFAULT_OPTIONS } = {}) {

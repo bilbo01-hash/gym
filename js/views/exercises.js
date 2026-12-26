@@ -1,8 +1,7 @@
 import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
 import { formatNumber } from '../format.js';
 import { hasSets, listExercises, saveExercise } from '../store.js';
-import { button, chips, confirmSheet, emptyState, h, header, openSheet, row, safely, stepper, toast } from '../ui.js';
-import { openProgress } from './progress.js';
+import { button, chips, confirmSheet, emptyState, h, header, icon, openSheet, roundButton, row, safely, stepper, toast } from '../ui.js';
 import { exerciseThumb, showTechnique, withTechnique } from './technique.js';
 
 const ALL = 'Alle';
@@ -44,7 +43,7 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
     oninput: (event) => { state.search = event.target.value; draw(); },
   });
   draw();
-  return { elements: [input, filters, list], draw };
+  return { elements: [h('label', { class: 'search' }, icon('exercises'), input), filters, list], draw };
 }
 
 export async function renderExercises(root) {
@@ -55,9 +54,7 @@ export async function renderExercises(root) {
   const open = safely(async (exercise) => {
     const action = await showTechnique(exercise, exercise.name, (close) => h('div', { class: 'stack' },
       button(exercise.favorite ? 'Kein Favorit mehr' : '★ Als Favorit merken', () => close('favorite')),
-      button('Übung anpassen', () => close('edit'), 'quiet')),
-    (close) => button('Fortschritt und Rekorde', () => close('progress')));
-    if (action === 'progress') openProgress(exercise.id);
+      button('Übung anpassen', () => close('edit'))));
     if (action === 'favorite') {
       await saveExercise({ ...exercise, favorite: !exercise.favorite });
       toast(exercise.favorite ? 'Kein Favorit mehr' : 'Als Favorit gemerkt');
@@ -75,9 +72,8 @@ export async function renderExercises(root) {
     toRow: (e) => row(nameWithStar(e), subtitle(e), () => open(e), { leading: exerciseThumb(e, { lazy: true }) }),
   });
   root.replaceChildren(
-    header('Übungen'),
-    ...browser.elements,
-    h('div', { class: 'bottom-action' }, button('Eigene Übung anlegen', create, 'primary')));
+    header('Übungen', { action: roundButton('plus', 'Eigene Übung anlegen', create) }),
+    ...browser.elements);
 }
 
 // Auswahl der Haupt- und Hilfsmuskeln. Ändert draft.primary und draft.secondary.

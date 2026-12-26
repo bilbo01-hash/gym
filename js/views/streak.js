@@ -3,16 +3,13 @@ import { dayTime, formatDay, formatLongDay, formatMonth, formatTime, formatWeekd
 import { afterChange, confirmNews, deletePause, endPause, getStreak, savePause, saveWeekdays } from '../streak-store.js';
 import { addDays, MAX_JOKERS, nextTrainingDay, pauseOn, mondayOf, validFromFor, WEEKS_PER_JOKER, weekdayOf, yearGrid } from '../streak.js';
 import { activePlan } from '../store.js';
-import { button, card, h, icon, iconButton, openSheet, row, safely, toast } from '../ui.js';
+import { button, card, h, iconButton, openSheet, row, safely, toast } from '../ui.js';
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const day = (date) => formatDay(dayTime(date));
 const range = (pause) => (pause.from === pause.to ? day(pause.from) : `${day(pause.from)} bis ${day(pause.to)}`);
 const workouts = (n) => plural(n, 'Training', 'Trainings');
-
-const jokerRow = (count) => h('span', { class: 'jokers', role: 'img', 'aria-label': `${count} von ${MAX_JOKERS} Jokern` },
-  Array.from({ length: MAX_JOKERS }, (_, i) => h('span', { class: i < count ? 'joker full' : 'joker' }, icon('joker'))));
 
 // ---- Texte ----
 
@@ -33,7 +30,7 @@ function statusText(result) {
 
 function jokerText({ jokers, progress }) {
   if (jokers >= MAX_JOKERS) return 'Alle Joker gesammelt';
-  return `noch ${plural(WEEKS_PER_JOKER - progress, 'Woche', 'Wochen')} bis zum nächsten Joker`;
+  return `Noch ${plural(WEEKS_PER_JOKER - progress, 'Woche', 'Wochen')} bis zum nächsten Joker`;
 }
 
 // Fasst alles zusammen, was seit der letzten Bestätigung passiert ist.
@@ -76,6 +73,15 @@ function shortStatus(result) {
   return next ? `Nächstes: ${next <= addDays(today, 6) ? formatWeekday(dayTime(next)) : day(next)}` : '';
 }
 
+// Streak, Joker und Wochenleiste, gleich auf der Startseite und im Verlauf. side: zweite Zeile rechts
+const streakHead = (result, side) => [
+  h('div', { class: 'streak-head' },
+    h('span', { class: result.streak ? 'streak-number' : 'streak-number off' }, String(result.streak)),
+    h('span', { class: 'streak-label' }, h('span', {}, result.streak === 1 ? 'Training' : 'Trainings'), h('span', {}, 'in Folge')),
+    h('span', { class: 'streak-side' }, h('span', {}, `${result.jokers} von ${MAX_JOKERS} Jokern`), side && h('span', {}, side))),
+  weekBars(result),
+];
+
 export function streakCard(result, redraw) {
   if (!result.settings) {
     return row('Streak starten', 'Trainingstage festlegen', safely(async () => { if (await editWeekdays(result)) await redraw(); }), { boxed: true });
@@ -83,11 +89,7 @@ export function streakCard(result, redraw) {
   const short = shortStatus(result);
   const long = short ? '' : statusText(result);
   const box = h('a', { class: 'card tight', href: '#/verlauf', 'aria-label': `Streak ${result.streak}, ${result.jokers} von ${MAX_JOKERS} Jokern. ${statusText(result)}. Kalender öffnen` },
-    h('div', { class: 'streak-head' },
-      h('span', { class: result.streak ? 'streak-number' : 'streak-number off' }, String(result.streak)),
-      h('span', { class: 'streak-label' }, h('span', {}, result.streak === 1 ? 'Training' : 'Trainings'), h('span', {}, 'in Folge')),
-      h('span', { class: 'streak-side' }, h('span', {}, `${result.jokers} von ${MAX_JOKERS} Jokern`), short && h('span', {}, short))),
-    weekBars(result),
+    streakHead(result, short),
     long && h('p', { class: 'muted' }, long));
   if (!result.news.length) return box;
   const { title, text } = newsText(result);
@@ -127,12 +129,8 @@ export function streakSection(result, redraw) {
     ];
   }
   return [
-    h('section', { class: 'streak-stats' },
-      h('div', {}, h('span', { class: 'streak-big' }, h('span', { class: result.streak ? 'flame' : 'flame off' }, icon('flame')), String(result.streak)),
-        h('span', { class: 'muted' }, 'Aktuelle Streak')),
-      h('div', {}, h('span', { class: 'streak-big' }, String(result.longest)), h('span', { class: 'muted' }, 'Längste Streak'))),
-    h('p', { class: 'muted' }, statusText(result)),
-    h('section', { class: 'joker-line' }, jokerRow(result.jokers), h('span', { class: 'muted' }, jokerText(result))),
+    card('tight', streakHead(result, `Rekord: ${result.longest}`),
+      h('div', {}, [statusText(result), jokerText(result)].filter(Boolean).map((text) => h('p', { class: 'muted' }, text)))),
     calendar,
     h('div', { class: 'pair' },
       button('Trainingstage', weekdays),
@@ -166,7 +164,7 @@ function yearCard(result, year, { first, last }, show) {
     const element = h('button', {
       type: 'button', class: 'month', 'aria-label': `${formatMonth(dayTime(`${prefix}-01`))}, ${plural(trained, 'Trainingstag', 'Trainingstage')}, öffnen`,
       onclick: () => openMonth(result, prefix, { first, last }),
-    }, name);
+    }, i % 2 ? '' : name); // nur jeder zweite Name, damit die Schrift groß genug bleibt
     element.style.left = `${(from / columns) * 100}%`;
     element.style.width = `${((to - from) / columns) * 100}%`;
     return element;
@@ -177,14 +175,13 @@ function yearCard(result, year, { first, last }, show) {
       first < last && arrow('back', 'Vorheriges Jahr', year - 1),
       h('h2', {}, String(year)),
       first < last && arrow('next', 'Nächstes Jahr', year + 1),
-      h('span', { class: 'year-count' }, h('span', { class: count ? 'flame' : 'flame off' }, icon('flame')), h('strong', {}, String(count)),
-        h('span', { class: 'muted' }, count === 1 ? 'Trainingstag' : 'Trainingstage'))),
+      h('span', { class: 'year-count' }, h('strong', {}, String(count)), h('span', { class: 'muted' }, count === 1 ? 'Trainingstag' : 'Trainingstage'))),
     h('div', { class: 'year-grid' }, dots, buttons),
     legend());
 }
 
 const legend = () => h('ul', { class: 'legend' }, [
-  ['green', 'Trainiert'], ['red', 'Ausgefallen'], ['open', 'Nachholbar'], ['blue', 'Joker'], ['grey', 'Ruhetag'],
+  ['green', 'Trainiert'], ['red', 'Ausgefallen'], ['blue', 'Joker'], ['open', 'Nachholbar'], ['grey', 'Ruhetag'],
 ].map(([kind, label]) => h('li', { class: `key ${kind}` }, label)));
 
 // ---- Monatsansicht ----
@@ -224,7 +221,7 @@ function openMonth(result, startMonth, { first, last }) {
       };
       const done = result.byDate.get(selected) ?? [];
       box.replaceChildren(
-        h('div', { class: 'month-head' }, move('back', 'Vorheriger Monat', -1), h('h3', {}, formatMonth(dayTime(start))), move('next', 'Nächster Monat', 1)),
+        h('div', { class: 'pager' }, move('back', 'Vorheriger Monat', -1), h('h3', {}, formatMonth(dayTime(start))), move('next', 'Nächster Monat', 1)),
         h('div', { class: 'month-days' },
           WEEKDAYS.map((name) => h('span', { class: 'muted', 'aria-hidden': 'true' }, name.slice(0, 2))),
           Array.from({ length: weekdayOf(start) - 1 }, () => h('span', {})),

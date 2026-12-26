@@ -22,7 +22,7 @@ try {
     $ws.SendAsync([ArraySegment[byte]]$b,'Text',$true,$ct).Wait()
     while($true){ $ms=New-Object IO.MemoryStream; do{ $buf=New-Object byte[] 65536; $task=$ws.ReceiveAsync([ArraySegment[byte]]$buf,$ct); if(-not $task.Wait(12000)){throw 'keine Antwort'}; $ms.Write($buf,0,$task.Result.Count) }while(-not $task.Result.EndOfMessage)
       $r=[Text.Encoding]::UTF8.GetString($ms.ToArray())|ConvertFrom-Json; if($r.id -eq $script:id){return $r} } }
-  function Js($label,$js){ $r=Send 'Runtime.evaluate' @{expression="(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const tap=async t=>{const o=document.querySelector('dialog[open]')||document;const b=[...o.querySelectorAll('button,a')].find(b=>b.textContent.trim().startsWith(t));if(!b)throw Error('fehlt: '+t);b.click();await w(500)};$js})()";awaitPromise=$true;returnByValue=$true}
+  function Js($label,$js){ $r=Send 'Runtime.evaluate' @{expression="(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const tap=async t=>{const o=document.querySelector('dialog[open]')||document;const b=[...o.querySelectorAll('button,a')].find(b=>b.textContent.trim().startsWith(t)||b.getAttribute('aria-label')?.startsWith(t));if(!b)throw Error('fehlt: '+t);b.click();await w(500)};$js})()";awaitPromise=$true;returnByValue=$true}
     $v=if($r.result.exceptionDetails){'FEHLER '+$r.result.exceptionDetails.exception.description}else{$r.result.result.value|ConvertTo-Json -Compress}; "$label => $v" }
   function Go($u){ Send 'Page.navigate' @{url='about:blank'}|Out-Null; Send 'Page.navigate' @{url=$u}|Out-Null; Start-Sleep -Milliseconds 1800 }
   Send 'Page.enable' @{}|Out-Null
@@ -34,7 +34,7 @@ try {
   $check=@'
 const check=(name,top,bottom)=>{const e=[],box=x=>x.getBoundingClientRect(),near=(a,b)=>Math.abs(a-b)<1;const H=innerHeight,v=document.getElementById('view');
 const d=document.querySelector('dialog[open]');const seen=[...document.querySelectorAll('#timer,#dock,#tabs')].filter(x=>x.offsetHeight);
-if(d){const b=d.querySelector('.sheet-body');b.scrollTop=1e6;const l=b.lastElementChild;if(!near(box(d).bottom,H))e.push('Fenster endet bei '+box(d).bottom);if(box(l).bottom>H-bottom)e.push('Fensterinhalt zu tief');if(box(d).top<top)e.push('Fenster zu hoch');}
+if(d){const b=d.querySelector('.sheet-body');b.scrollTop=1e6;const l=b.lastElementChild;if(!near(box(d).bottom,H))e.push('Fenster endet bei '+box(d).bottom);if(box(l).bottom>H-bottom)e.push('Fensterinhalt zu tief');if(box(d.querySelector('.bar-top button')??d).top<top)e.push('Fenster zu hoch');}
 else{const foot=seen.at(-1);if(!near(foot?box(foot).bottom:box(v).bottom,H))e.push('Leiste endet bei '+box(foot??v).bottom+' statt '+H);
 for(const x of foot?.querySelectorAll('a span,button')??[])if(x.offsetHeight&&box(x).bottom>H-bottom)e.push('hinter Home-Strich: '+x.textContent);
 v.scrollTop=0;const first=v.querySelector('h1,.top,p');if(first&&box(first).top<top)e.push('oben verdeckt');

@@ -77,16 +77,27 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.9.0:** Neues Design, Schritt 2 von 3: Pläne mit Tageskacheln, neue Ansicht eines Trainingstags mit kleinen Kurven und „Training starten“,
   Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.10.0:** Neues Design, Schritt 3 von 3: Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen. Am PC getestet
+  (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Noch nicht veröffentlicht.
 
-## Neues Design (in Arbeit)
+## Design
 
-Vorlagen liegen nur lokal in `gym-design/` (von Git ausgeschlossen, **nie hochladen**). Der Besitzer hat den Plan bestätigt:
-1. Grundlage, Menüleiste, Startseite, Training mit Pause: fertig mit 1.8.0. Die Seiten aus Schritt 3 haben schon die neuen Farben, aber noch die alte Anordnung.
-2. Pläne, Trainingstag (Ansicht `#/plaene/Plan/Tag`, Bearbeiten hinter „Ändern“ unter `…/aendern`), Plan-Check, Coach: fertig mit 1.9.0.
-   Die Kacheln der Startseite öffnen jetzt den Tag. Trainingstag und Plan-Check haben wie in der Vorlage keine Menüleiste (Klasse `no-tabs`).
-3. Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen, dann die Designregeln hier ergänzen.
-
-Schon jetzt gilt: Farben, Schriftgrößen, Abstände und Radien stehen nur oben in `css/app.css`. Karte, Knopf, Zeile und Kopfzeile kommen aus `js/ui.js`.
+Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design/` (von Git ausgeschlossen, **nie hochladen**). Regeln für jede neue Seite:
+- **Eine Stelle für Werte:** Farben, Schriftgrößen und Radien stehen nur oben in `css/app.css` unter `:root`. Weiter unten und in `js/` nur `var(--…)`.
+- **Bausteine statt Eigenbau** (`js/ui.js`): `card` (Arten `tight`, `rows`, `feature`), `button`, `roundButton`, `row`, `header`, `topBar`, `segments`
+  (Umschalter mit 2 bis 4 Feldern), `chips` (Filter und Mehrfachauswahl), `stepper`, `openSheet`, `emptyState`, `toast`.
+- **Aufbau:** Hauptseiten haben einen großen Titel und rechts höchstens einen runden Knopf, Unterseiten `topBar` und den Titel darunter. Was zusammengehört,
+  liegt in einer Karte, Überschriften stehen darüber oder darin. Pro Bildschirm eine blaue Haupttaste, sie steht unten.
+- **Ohne Menüleiste** (Klasse `no-tabs` in `js/app.js`): Trainingstag, Plan-Check, Kurve. Die Technik ist ein Fenster über den ganzen Bildschirm
+  (`openSheet` mit `full`), damit Eingaben und Scrollposition darunter erhalten bleiben.
+- **Farben:** Blau = trainiert, erledigt, Hauptmuskel. Hellblau = Hilfsmuskel. Gelb = Hinweis, Joker, Rekord. Rot = ausgefallen, Fehler, löschen.
+  Weiß = aktuell, heute, neues Gewicht. Nie Farbe allein, immer mit Text, Form oder Symbol. Rückgänge bleiben neutral.
+- **Schrift:** Große Zahlen und Satzwerte in Barlow Condensed, alles andere in der Systemschrift. Nicht kleiner als 15 px, Ausnahmen: Menüleiste (13), Monatsnamen (14).
+- Keine Verläufe, Schatten oder Leuchteffekte. Alles Antippbare mindestens 44 px. Ausnahmen mit Ausweichweg: Monate im Jahreskalender (Pfeile in der
+  Monatsansicht) und Punkte der Kurve (Pfeile über den Sätzen).
+- Immer prüfen: 393 x 852 und 375 x 667, lange Übungsnamen, „102,5 kg je Hantel“, leere Zustände.
+- Abweichungen von den Vorlagen, vom Besitzer bestätigt: oben mehr Abstand (siehe „iPhone-Bildschirm“), größere bisherige Schriften bleiben, App-Symbol bleibt grün.
+- Trainingstag: Ansicht `#/plaene/Plan/Tag`, Bearbeiten hinter „Ändern“ unter `…/aendern`. Die Kacheln der Startseite öffnen den Tag.
 
 ## Offene Punkte
 
@@ -94,6 +105,7 @@ Schon jetzt gilt: Farben, Schriftgrößen, Abstände und Radien stehen nur oben 
 - iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
 - iPhone-Test der Streak (1.6.0) steht aus, vor allem: Monate im Jahreskalender treffen, Datumsfelder der Pause.
 - Bestätigung von 1.7.1 auf dem iPhone steht aus: Sitzt die Leiste ganz unten, auch nach App-Wechsel und Tastatur? Ist die Überschrift klar?
+- iPhone-Test des neuen Designs (1.8.0 bis 1.10.0) steht aus, vor allem: Kopf der Technik unter der Statusleiste, Punkte der Kurve treffen, Silbentrennung langer Tagesnamen.
 - iPhone-Test von 1.7.0 steht aus, vor allem: Frage und Pausentimer zusammen auf dem Bildschirm, seitliches Schieben der Kurve.
 - Ein komplett vergessenes Training lässt sich nicht nachträglich anlegen. Der Tag zählt dann als ausgefallen.
 
@@ -164,7 +176,7 @@ Schon jetzt gilt: Farben, Schriftgrößen, Abstände und Radien stehen nur oben 
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Seite „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, iPhone-Abstände und Symbole, `fonts/` Schrift für Zahlen, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 

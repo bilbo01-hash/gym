@@ -55,7 +55,7 @@ async function navigate() {
   cleanup?.();
   cleanup = null;
   document.body.classList.toggle('in-workout', name === 'workout');
-  document.body.classList.toggle('no-tabs', name === 'coach' || (name === 'plaene' && params.length === 2)); // Trainingstag und Plan-Check
+  document.body.classList.toggle('no-tabs', name === 'coach' || (name === 'plaene' && params.length === 2) || (name === 'fortschritt' && params.length === 1)); // Trainingstag, Plan-Check, Kurve
   tabs.replaceChildren(...TABS.map(([id, label, symbol]) =>
     h('a', { href: `#/${id}`, 'aria-current': id === (PARENT[name] ?? name) ? 'page' : null }, icon(symbol), h('span', {}, label))));
   // Jede Ansicht zeichnet in ihren eigenen Rahmen, damit eine langsame alte keine neue überschreibt.

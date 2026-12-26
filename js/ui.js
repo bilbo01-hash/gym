@@ -32,8 +32,6 @@ const ICONS = {
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
   down: '<path d="m5 9.5 7 7 7-7"/>',
-  flame: '<path d="M11.8 2.2c.4 3.1 2 4.8 3.7 6.7 1.7 1.9 3 3.8 3 6.4a6.5 6.5 0 0 1-13 0c0-2.3 1-4.2 2.4-5.5.2 1.5.8 2.5 1.8 3.1-.4-3.8.2-7.6 2.1-10.7z" fill="currentColor"/>',
-  joker: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path class="star" d="m12 7.5 1.4 2.9 3.1.4-2.3 2.2.6 3.2-2.8-1.6-2.8 1.6.6-3.2-2.3-2.2 3.1-.4z"/>',
 };
 
 export function icon(name) {
@@ -123,16 +121,18 @@ export function safely(action) {
   };
 }
 
-// Fenster, das von unten hereinkommt. build(close) liefert den Inhalt.
-export function openSheet(title, build, { tall = false } = {}) {
+// Fenster, das von unten hereinkommt. build(close) liefert den Inhalt. full: ganzer Bildschirm mit Zurück-Pfeil wie eine Unterseite.
+export function openSheet(title, build, { tall = false, full = false, label = title } = {}) {
   return new Promise((resolve) => {
     let result;
-    const dialog = h('dialog', { class: tall ? 'sheet tall' : 'sheet', 'aria-label': title });
+    const dialog = h('dialog', { class: full ? 'sheet full' : tall ? 'sheet tall' : 'sheet', 'aria-label': label });
     const close = (value) => { result = value; dialog.close(); };
     dialog.append(
-      h('div', { class: 'sheet-head' },
-        h('h2', { tabindex: '-1', autofocus: true }, title),
-        button('Schließen', () => close(), 'quiet')),
+      full
+        ? h('header', { class: 'bar-top' }, iconButton('back', 'Zurück', () => close()), h('span', { tabindex: '-1', autofocus: true }, title))
+        : h('div', { class: 'sheet-head' },
+          h('h2', { tabindex: '-1', autofocus: true }, title),
+          button('Schließen', () => close(), 'quiet')),
       h('div', { class: 'sheet-body' }, build(close)));
     dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
     dialog.addEventListener('close', () => {
@@ -238,5 +238,9 @@ export function chips(options, selected, onselect) {
   return h('div', { class: 'chips' }, options.map(([value, label]) =>
     h('button', { type: 'button', class: 'chip', 'aria-pressed': String(value === selected), onclick: () => onselect(value) }, label)));
 }
+
+// Umschalter mit wenigen gleich breiten Feldern. options: [Wert, Text, ausführlicher Text für die Sprachausgabe]
+export const segments = (options, selected, onselect) => h('div', { class: 'segments' }, options.map(([value, text, label]) =>
+  h('button', { type: 'button', 'aria-label': label, 'aria-pressed': String(value === selected), onclick: () => onselect(value) }, text)));
 
 export const emptyState = (text, action) => h('div', { class: 'empty' }, h('p', {}, text), action);

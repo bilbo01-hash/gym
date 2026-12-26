@@ -1,10 +1,11 @@
 // Übersicht „Fortschritt“, Kurve und Rekorde einer Übung, dazu Texte und Bausteine für Training und Verlauf.
-import { dayTime, formatDate, formatDay, formatLoad, formatLongDay, formatMonth, formatMonthName, formatNumber, formatRange, formatReps, formatSet, isAssisted, isBodyweight, isHold, plural } from '../format.js';
-import { curve, findRecords, nextTarget, notedRaise, pendingQuestion, PERIODS, recordIn, sessionsFor, trend } from '../progress.js';
+import { MUSCLES } from '../catalog.js';
+import { dayTime, formatDate, formatDay, formatDayMonth, formatLoad, formatLongDay, formatShortMonth, formatMonth, formatMonthName, formatNumber, formatRange, formatReps, formatSet, isAssisted, isBodyweight, isHold, plural, weightUnit } from '../format.js';
+import { bestSet, curve, findRecords, nextTarget, nextWeight, notedRaise, pendingQuestion, PERIODS, recordIn, sessionsFor, ticks, trend } from '../progress.js';
 import { answerClean, getOptions, loadSessions, sessionsOf } from '../progress-store.js';
 import { mondayOf } from '../streak.js';
 import { exerciseMap, getExercise, localDate } from '../store.js';
-import { button, card, chips, emptyState, h, header, icon, row, safely, toast } from '../ui.js';
+import { button, card, emptyState, h, header, iconButton, row, safely, segments, topBar } from '../ui.js';
 import { withTechnique } from './technique.js';
 
 // ---- Texte ----
@@ -51,21 +52,28 @@ function nextStepText(sessions, exercise, options, today) {
   if (target.kind === 'same') return `ab Montag ${formatLoad(target.next.weight, exercise)}`;
   const stepless = isHold(exercise) || ((isBodyweight(exercise) || isAssisted(exercise)) && !target.weight);
   if (stepless) return `nächstes Ziel: ${formatReps(target.reps, exercise)}`;
-  if (options.raiseWhen === 'all') return `nächste Stufe, sobald alle Sätze sauber ${item.repMax} schaffen`;
-  if (target.kind === 'clean') return `${item.repMax} sauber schaffen für die nächste Stufe`;
-  return `noch ${reps(item.repMax - target.last.reps)} bis zur nächsten Stufe`;
+  const next = formatLoad(nextWeight(target.last.weight, exercise), exercise);
+  if (options.raiseWhen === 'all') return `alle Sätze mit ${item.repMax} Wdh. sauber bis ${next}`;
+  if (target.kind === 'clean') return `${item.repMax} Wdh. sauber bis ${next}`;
+  return `noch ${item.repMax - target.last.reps} Wdh. bis ${next}`;
 }
 
-// Kurzer Satz über der Kurve. Rückgänge werden nie genannt, dann steht dort einfach der jetzige Stand.
-export function progressText(sessions, exercise, options, { period, today }) {
-  const { axis, points } = curve(sessions, exercise, { period, today, options });
-  if (!points.length) return 'In diesem Zeitraum gibt es kein Training.';
-  const [first, last] = [points[0], points.at(-1)];
-  const gain = Math.round((last.value - first.value) * 100) / 100;
+// Zuwachs im gezeigten Zeitraum, z. B. „+10 kg seit Oktober“. Leer, wenn es keinen gibt: Rückgänge werden nie genannt.
+function gainText({ axis, points }, exercise, today) {
+  if (!points.length) return '';
+  const gain = Math.round((points.at(-1).value - points[0].value) * 100) / 100;
+  if (gain <= 0) return '';
   const amount = axis === 'weight' ? (isAssisted(exercise) ? `${formatNumber(gain)} kg weniger Hilfe` : `+${formatNumber(gain)} kg`)
     : isHold(exercise) ? `+${gain} s` : `+${reps(gain)}`;
-  const start = gain > 0 ? `${amount} seit ${since(first.date, today)}`
-    : (axis === 'weight' && formatLoad(last.best.weight, exercise)) || formatReps(last.best.reps, exercise);
+  return `${amount} seit ${since(points[0].date, today)}`;
+}
+
+// Kurzer Satz für die Übersicht. Ohne Zuwachs steht dort einfach der jetzige Stand.
+export function progressText(sessions, exercise, options, { period, today }) {
+  const data = curve(sessions, exercise, { period, today, options });
+  const last = data.points.at(-1)?.best;
+  if (!last) return 'In diesem Zeitraum gibt es kein Training.';
+  const start = gainText(data, exercise, today) || (data.axis === 'weight' && formatLoad(last.weight, exercise)) || formatReps(last.reps, exercise);
   return `${start}, ${nextStepText(sessions, exercise, options, today)}`;
 }
 
@@ -95,7 +103,7 @@ export function workoutSummary(workout, exercises, all, options, redraw) {
       const record = recordIn(findRecords(sessions, exercise, options), workout.id);
       if (record) {
         lines.push(h('li', {}, h('span', { class: 'record-star', 'aria-hidden': 'true' }, '★'),
-          h('span', {}, h('strong', {}, `${item.name}: ${formatSet(record.set, exercise)}`), h('span', { class: 'muted' }, recordName(record.kind, exercise)))));
+          h('span', {}, h('strong', {}, `${item.name}: `, h('span', { class: 'nowrap' }, formatSet(record.set, exercise))), h('span', { class: 'muted' }, recordName(record.kind, exercise)))));
       }
     }
     seen.add(exercise.id);
@@ -105,7 +113,7 @@ export function workoutSummary(workout, exercises, all, options, redraw) {
     const latest = sessionsFor(sessions.filter((s) => s.done), item).at(-1)?.workoutId === workout.id;
     if (raise) {
       lines.push(h('li', {}, h('span', { class: 'raise-mark', 'aria-hidden': 'true' }, '▲'),
-        h('span', {}, h('strong', {}, `${item.name}: ${formatLoad(raise.weight, exercise)}`),
+        h('span', {}, h('strong', {}, `${item.name}: `, h('span', { class: 'nowrap' }, formatLoad(raise.weight, exercise))),
           h('span', { class: 'muted' }, latest ? `Steigerung vorgemerkt, gilt ab ${formatDay(dayTime(raise.validFrom))}` : 'Nächste Stufe geschafft'))));
     }
     const ask = latest && pendingQuestion(sessions.slice(0, sessions.indexOf(session)), own, item, options, exercise);
@@ -143,9 +151,9 @@ export async function renderProgress(root) {
   const draw = () => root.replaceChildren(
     ...header('Fortschritt', { back: '#/verlauf' }),
     ...(list.length ? [
-      chips([['kurven', 'Übungen'], ['rekorde', 'Rekorde']], tab, (value) => { tab = value; draw(); }),
-      h('div', { class: 'list' }, list.map((e) => withTechnique(e.exercise, e.exercise.name,
-        row(e.exercise.name, describe(e), () => openProgress(e.exercise.id))))),
+      segments([['kurven', 'Übungen'], ['rekorde', 'Rekorde']], tab, (value) => { tab = value; draw(); }),
+      card('rows', h('div', { class: 'list' }, list.map((e) => withTechnique(e.exercise, e.exercise.name,
+        row(e.exercise.name, describe(e), () => openProgress(e.exercise.id)))))),
     ] : [emptyState('Nach deinem ersten Training siehst du hier, wie du stärker wirst.')]));
   draw();
 }
@@ -154,32 +162,38 @@ export async function renderProgress(root) {
 
 const PATH = 'http://www.w3.org/2000/svg';
 
-// Jedes Training ist eine Spalte und zugleich eine Taste. Reicht die Breite nicht, lässt sich die Kurve schieben.
+// Jedes Training ist eine Spalte und zugleich eine Taste. Reicht die Breite nicht, lässt sich die Kurve schieben,
+// die Werte links bleiben dabei stehen.
 function chart({ axis, points }, exercise, selected, onselect) {
   const values = points.map((p) => p.value);
   const [low, high] = [Math.min(...values), Math.max(...values)];
-  const height = (value) => (high === low ? 42 : 62 - ((value - low) / (high - low)) * 42);
+  const height = (value) => (high === low ? 48 : 72 - ((value - low) / (high - low)) * 48); // Prozent von oben
   const svg = document.createElementNS(PATH, 'svg');
   svg.setAttribute('viewBox', `0 0 ${points.length} 100`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
   const line = document.createElementNS(PATH, 'path');
-  line.setAttribute('d', points.map((p, i) => `${i ? 'V' : 'M0,'}${height(p.value)}H${i + 1}`).join(''));
+  line.setAttribute('d', points.map((p, i) => (i ? `H${i + .5}V${height(p.value)}` : `M.5,${height(p.value)}`)).join(''));
   svg.append(line);
   const columns = points.map((p, i) => {
-    const load = formatLoad(p.best.weight, exercise);
     const label = [formatLongDay(dayTime(p.date)), formatSet(p.best, exercise), p.raised && 'Steigerung', p.record && recordName(p.record, exercise)];
     const mark = h('span', { class: 'point' },
       h('span', { class: 'point-reps' }, p.record && h('span', { class: 'record-star' }, '★'), String(p.best.reps)),
-      h('span', { class: 'point-dot' }),
-      axis === 'weight' && p.changed && h('span', { class: p.raised ? 'point-load up' : 'point-load' }, `${p.raised ? '▲ ' : ''}${load ? formatNumber(p.best.weight) : '0'}`));
+      h('span', { class: p.raised ? 'point-dot raised' : 'point-dot' }));
     mark.style.top = `${height(p.value)}%`;
+    const newMonth = p.date.slice(0, 7) !== points[i - 1]?.date.slice(0, 7);
     return h('button', {
       type: 'button', class: 'column', 'aria-pressed': String(i === selected), 'aria-label': label.filter(Boolean).join(', '), onclick: () => onselect(i),
-    }, mark, h('span', { class: 'column-date' }, `${Number(p.date.slice(8))}.${Number(p.date.slice(5, 7))}.`));
+    }, mark, newMonth && h('span', { class: 'column-month' }, formatShortMonth(dayTime(p.date))));
   });
-  const plot = h('div', { class: 'plot' }, svg, columns);
-  return h('div', { class: 'chart' }, plot);
+  const lines = ticks(low, high, axis).map((value) => {
+    const element = h('div', { class: 'tick' }, formatNumber(Math.abs(value)));
+    element.style.top = `${height(value)}%`;
+    return element;
+  });
+  const scroller = h('div', { class: 'chart-scroll' }, h('div', { class: 'plot' }, svg, columns));
+  const wide = lines.some((l) => l.textContent.length > 3);
+  return { scroller, element: h('div', { class: wide ? 'chart wide' : 'chart' }, h('div', { 'aria-hidden': 'true' }, lines), scroller) };
 }
 
 // Kleine Kurve für eine Zeile, mit dem Zuwachs darunter. Bei einem Rückgang steht dort nichts.
@@ -211,50 +225,87 @@ export async function renderExerciseProgress(root, id) {
   const sessions = finished(everything);
   const today = localDate();
   const back = cameFrom.startsWith('#/fortschritt/') ? '#/fortschritt' : cameFrom;
-  const top = header(exercise.name, { back, sub: 'Fortschritt' });
+  const muscles = [...exercise.primary, ...exercise.secondary].map((id) => MUSCLES[id]?.name ?? id).join(', ');
+  const top = [
+    topBar('Fortschritt', { back }),
+    h('div', { class: 'exercise-title' }, withTechnique(exercise, exercise.name,
+      h('div', { class: 'top-text' }, h('h1', {}, exercise.name), muscles && h('p', { class: 'muted' }, muscles)))),
+  ];
   if (!sessions.length) {
     root.replaceChildren(...top, emptyState('Zu dieser Übung gibt es noch kein abgeschlossenes Training.'));
     return;
   }
   const records = findRecords(sessions, exercise, options);
-  const box = h('div', { class: 'progress-box' });
+  const box = h('div', { class: 'cards' });
 
+  // Jetziger Stand: das Gewicht, ohne Gewicht die Wiederholungen oder Sekunden.
+  const best = bestSet(sessions.at(-1).sets, exercise);
+  const loaded = isAssisted(exercise) || formatLoad(best.weight, exercise);
+  const now = h('p', { class: 'now-value' }, h('strong', {}, formatNumber(loaded ? best.weight : best.reps)),
+    h('span', { class: 'unit' }, loaded ? weightUnit(exercise) : isHold(exercise) ? 's' : 'Wdh.'));
+
+  // chosen: angetipptes Training, seine Sätze stehen unter der Kurve
   const draw = (chosen = null, scrolled = null) => {
     const data = curve(sessions, exercise, { period, today, options });
-    const index = chosen ?? data.points.length - 1;
-    const point = data.points[index];
-    const picture = point && chart(data, exercise, index, (i) => draw(i, picture.scrollLeft));
+    const { points } = data;
+    const picture = points.length > 0 && chart(data, exercise, chosen, (i) => draw(i === chosen ? null : i, picture.scroller.scrollLeft));
+    const point = points[chosen];
+    const move = (name, label, by) => iconButton(name, label, () => draw(chosen + by, picture.scroller.scrollLeft), { disabled: !points[chosen + by] });
+    const unit = data.axis === 'reps' ? (isHold(exercise) ? 'Sekunden im besten Satz.' : 'Wiederholungen im besten Satz.')
+      : `Zahl am Punkt: Wiederholungen.${points.some((p) => p.raised) ? ` Weißer Punkt: ${isAssisted(exercise) ? 'weniger Hilfe' : 'neues Gewicht'}.` : ''}`;
+    const gain = gainText(data, exercise, today);
     box.replaceChildren(
-      h('p', { class: 'progress-text' }, progressText(sessions, exercise, options, { period, today })),
-      chips(PERIODS, period, (value) => { period = value; draw(); }),
-      ...(point ? [
-        h('section', { class: 'chart-card' },
-          h('p', { class: 'muted' }, data.axis === 'reps' ? (isHold(exercise) ? 'Sekunden im besten Satz' : 'Wiederholungen im besten Satz')
-            : `${isAssisted(exercise) ? 'Hilfe' : 'Gewicht'} in kg, am Punkt die Wiederholungen`),
-          picture),
-        h('section', { class: 'day-detail', 'aria-live': 'polite' },
-          h('h3', {}, formatLongDay(dayTime(point.date))),
-          h('ol', { class: 'plain-sets' }, point.session.sets.map((set, n) => {
-            const kind = records.kindOf.get(set.id);
-            return h('li', {}, h('span', { class: 'muted' }, `Satz ${n + 1}`), h('span', { class: 'set-value' }, formatSet(set, exercise)),
-              kind && h('span', { class: kind === 'start' ? 'muted' : 'record-name' }, recordName(kind, exercise)));
-          })),
-          h('a', { class: 'btn quiet small', href: `#/verlauf/${point.session.workoutId}` }, 'Training öffnen')),
-      ] : []));
+      h('div', { class: 'now' }, now, h('p', { class: 'now-side' }, gain && h('strong', {}, gain), h('span', {}, nextStepText(sessions, exercise, options, today)))),
+      card('tight',
+        segments(PERIODS.map(([id, text, , label]) => [id, text, label]), period, (value) => { period = value; draw(); }),
+        ...(picture ? [picture.element, h('p', { class: 'muted' }, `${unit}${points.some((p) => p.record) ? ' ★ Rekord.' : ''} Antippen: alle Sätze.`)]
+          : [emptyState('In diesem Zeitraum gibt es kein Training.')])),
+      point ? card('tight',
+        h('div', { class: 'pager' }, move('back', 'Vorheriges Training', -1), h('h3', { 'aria-live': 'polite' }, formatLongDay(dayTime(point.date))), move('next', 'Nächstes Training', 1)),
+        h('ol', { class: 'plain-sets' }, point.session.sets.map((set, n) => {
+          const kind = records.kindOf.get(set.id);
+          return h('li', {}, h('span', { class: 'muted' }, `Satz ${n + 1}`), h('span', { class: 'set-value' }, formatSet(set, exercise)),
+            kind && h('span', { class: kind === 'start' ? 'muted' : 'record-name' }, recordName(kind, exercise)));
+        })),
+        h('a', { class: 'btn secondary small', href: `#/verlauf/${point.session.workoutId}` }, 'Training öffnen')) : '');
     if (picture) {
-      const show = () => { picture.scrollLeft = scrolled ?? picture.scrollWidth; };
+      const { scroller } = picture;
+      const show = () => {
+        scroller.scrollLeft = scrolled ?? scroller.scrollWidth;
+        // Beim Blättern bleibt das gewählte Training sichtbar.
+        const column = scroller.querySelector('[aria-pressed="true"]');
+        if (!column) return;
+        const [left, right] = [column.offsetLeft, column.offsetLeft + column.offsetWidth];
+        if (left < scroller.scrollLeft) scroller.scrollLeft = left;
+        else if (right > scroller.scrollLeft + scroller.clientWidth) scroller.scrollLeft = right - scroller.clientWidth;
+      };
       show();
       requestAnimationFrame(show); // beim ersten Mal hängt die Seite erst danach im Dokument
     }
   };
   draw();
 
+  root.replaceChildren(...top, box, h('h2', {}, 'Rekorde'), ...recordCards(records.list, exercise, options, today));
+}
+
+// Bestwerte als Kacheln, darunter zugeklappt alle bisherigen Rekorde.
+function recordCards(list, exercise, options, today) {
+  const best = list.at(-1);
+  if (!best) return [h('p', { class: 'muted' }, `Ein Satz zählt ab ${options.recordReps} Wiederholungen.`)];
+  const on = (date) => (date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth : formatDate)(dayTime(date));
+  const tile = (title, value, date) => card('tight stat', h('span', { class: 'muted' }, title),
+    h('strong', { class: value.length > 11 ? 'long' : null }, value), h('span', { class: 'muted' }, on(date)));
+  const load = formatLoad(best.set.weight, exercise);
+  const reached = list.find((r) => r.set.weight === best.set.weight); // seit wann das Gewicht geschafft ist
+  const tiles = load
+    ? [tile(isAssisted(exercise) ? 'Wenigste Hilfe' : isBodyweight(exercise) ? 'Meistes Zusatzgewicht' : 'Höchstes Gewicht', load.replace('kg Hilfe', 'kg'), reached.date),
+      tile('Meiste Wdh. dabei', formatSet(best.set, exercise).replace('kg Hilfe', 'kg'), best.date)]
+    : [tile(isHold(exercise) ? 'Längste Zeit' : 'Meiste Wiederholungen', formatReps(best.set.reps, exercise), best.date)];
   const entry = (r) => h('li', {}, h('span', { class: 'set-value' }, formatSet(r.set, exercise)),
     h('span', { class: 'muted' }, `${recordName(r.kind, exercise)}, ${formatDate(dayTime(r.date))}`));
-  const newest = [...records.list].reverse();
-  root.replaceChildren(...top, box,
-    h('h2', {}, 'Rekorde'),
-    newest.length ? h('ul', { class: 'records' }, newest.slice(0, 5).map(entry))
-      : h('p', { class: 'muted' }, `Ein Satz zählt ab ${options.recordReps} Wiederholungen.`),
-    newest.length > 5 ? h('details', { class: 'more' }, h('summary', {}, 'Ältere Rekorde'), h('ul', { class: 'records' }, newest.slice(5).map(entry))) : '');
+  return [
+    h('div', { class: 'pair' }, tiles),
+    list.length > 1 ? h('details', { class: 'more' }, h('summary', {}, `Alle ${list.length} Bestwerte`),
+      card('rows', h('ul', { class: 'records' }, [...list].reverse().map(entry)))) : '',
+  ];
 }
