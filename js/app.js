@@ -5,6 +5,7 @@ import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer }
 import { button, closeSheets, h, icon, reportError } from './ui.js';
 import { initUpdates } from './update.js';
 import { renderCoach } from './views/coach.js';
+import { renderCreate } from './views/create.js';
 import { renderExercises } from './views/exercises.js';
 import { renderHistory, renderHistoryEntry } from './views/history.js';
 import { renderHome } from './views/home.js';
@@ -28,12 +29,13 @@ const ROUTES = {
   workout: [renderWorkout],
   plaene: [renderPlans, renderPlan, renderDay],
   coach: [undefined, renderCoach],
+  erstellen: [renderCreate],
   verlauf: [renderHistory, renderHistoryEntry],
   uebungen: [renderExercises],
   einstellungen: [renderSettings],
 };
 
-const PARENT = { coach: 'plaene' }; // gehört zu diesem Tab
+const PARENT = { coach: 'plaene', erstellen: 'plaene' }; // gehört zu diesem Tab
 
 let cleanup = null;
 let navigation = 0;

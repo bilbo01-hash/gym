@@ -27,7 +27,7 @@ function complete(saved) {
   const wishes = { ...DEFAULT_WISHES };
   for (const [key, standard] of Object.entries(DEFAULT_WISHES)) {
     const value = saved?.[key];
-    if (Array.isArray(standard) ? Array.isArray(value) : Number.isFinite(value)) wishes[key] = value;
+    if (Array.isArray(standard) ? Array.isArray(value) : Number.isFinite(value) && value >= 0) wishes[key] = value;
   }
   wishes.focus = wishes.focus.filter((id) => id in AREAS);
   wishes.minor = wishes.minor.filter((id) => id in AREAS && !wishes.focus.includes(id));

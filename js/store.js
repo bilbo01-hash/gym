@@ -75,14 +75,13 @@ export async function savePlan(plan) {
   return saved;
 }
 
-export async function createPlan(name) {
+// Legt immer einen neuen Plan an. Aktiv wird er nur, wenn es noch keinen aktiven gibt.
+export async function addPlan(plan) {
   const isFirst = !(await activePlan());
-  const now = Date.now();
-  return savePlan({
-    id: newId(), name, active: isFirst, sessionsPerWeek: 3, createdAt: now,
-    days: [{ id: newId(), name: 'Tag 1', items: [] }],
-  });
+  return savePlan({ ...plan, id: newId(), active: isFirst, createdAt: Date.now() });
 }
+
+export const createPlan = (name) => addPlan({ name, sessionsPerWeek: 3, days: [{ id: newId(), name: 'Tag 1', items: [] }] });
 
 export async function activatePlan(id) {
   await db.run(['plans'], 'readwrite', async (tx) => {

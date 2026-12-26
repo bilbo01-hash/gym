@@ -32,7 +32,9 @@ export async function renderPlans(root) {
       ? h('div', { class: 'list' }, plans.map((plan) => row(plan.name,
         `${plan.active ? 'Aktiver Plan · ' : ''}${plural(plan.days.length, 'Tag', 'Tage')}`, `#/plaene/${plan.id}`)))
       : emptyState('Du hast noch keinen Plan. Lege einen an, dann kannst du trainieren.'),
-    h('div', { class: 'bottom-action' }, button('Neuen Plan anlegen', create, plans.length ? 'secondary' : 'primary')));
+    h('div', { class: 'bottom-action stack' },
+      button('Plan vom Coach erstellen lassen', () => { location.hash = '#/erstellen'; }, 'primary'),
+      button('Leeren Plan anlegen', create)));
 }
 
 export async function renderPlan(root, planId) {

@@ -1,12 +1,13 @@
 // Bildschirm „Plan prüfen“. Gerechnet wird in coach.js, die Grenzwerte stehen in coach-rules.js.
 import { analyse, areaName, compare, describeChange, describeProblem, formatSets, hintsOf, sourcesOf, suggest } from '../coach.js';
-import { AREAS, LIMITS, OTHER_AREAS, SHARE, STATUS, SUGGESTIONS } from '../coach-rules.js';
+import { LIMITS, OTHER_AREAS, SHARE, STATUS, SUGGESTIONS } from '../coach-rules.js';
 import { applyToPlan, getIgnored, getWishes, ignoreHint, lastStep, saveWishes, showIgnored, undoLast } from '../coach-store.js';
 import { formatDuration, formatNumber, plural } from '../format.js';
 import { exerciseMap, getPlan, saveExercise } from '../store.js';
-import { button, emptyState, h, header, icon, openSheet, row, safely, stepper, toast } from '../ui.js';
-import { musclePicker, pickExercise } from './exercises.js';
+import { button, emptyState, h, header, icon, openSheet, row, safely, toast } from '../ui.js';
+import { musclePicker } from './exercises.js';
 import { pendingSaves } from './plans.js';
+import { editWishes, wishesText } from './wishes.js';
 
 const info = (text) => h('p', { class: 'muted' }, text);
 const badge = (status, label = STATUS[status].label) => h('span', { class: `badge ${status}` }, label);
@@ -107,83 +108,29 @@ const askMuscles = (exercise, wishes) => openSheet(exercise.name, (close) => {
     wishes.uncounted.includes(exercise.id) ? null : button('Diese Übung nicht mitzählen', skip, 'quiet'));
 }, { tall: true });
 
-// ---- Wünsche ----
+// ---- Zeilen mit Werten, auch für „Plan erstellen“ ----
 
-const SHORT_NAMES = [
-  ['Schultern', ['schulter_vorn', 'schulter_seite', 'schulter_hinten']],
-  ['Arme', ['bizeps', 'trizeps']],
-  ['Beine', ['bein_vorn', 'bein_hinten', 'po', 'waden']],
-];
+export const areaRows = (plan, result, exercises, wishes) => h('div', { class: 'list' }, Object.entries(result.areas).map(([id, { sets, status }]) => {
+  const importance = wishes.focus.includes(id) ? 'Schwerpunkt' : wishes.minor.includes(id) ? 'weniger wichtig' : null;
+  return explained(areaName(id), () => showArea(id, plan, result, exercises),
+    h('span', { class: 'value-head' },
+      h('span', {}, areaName(id), importance && h('span', { class: 'importance' }, importance)),
+      h('span', { class: 'value-number' }, formatSets(sets), badge(status))),
+    bar(sets, status));
+}));
 
-function shortList(ids) {
-  let rest = Object.keys(AREAS).filter((id) => ids.includes(id));
-  const names = [];
-  for (const [name, all] of SHORT_NAMES) {
-    if (!all.every((id) => rest.includes(id))) continue;
-    rest = rest.filter((id) => !all.includes(id));
-    names.push(name);
-  }
-  return [...rest.map(areaName), ...names].join(', ');
+export function dayRow(day, exercises, wishes) {
+  const [status, label] = day.minutes > wishes.maxMinutes ? ['viel', 'zu lang']
+    : day.minutes < wishes.minMinutes ? ['knapp', 'kürzer als gewünscht'] : ['passt', 'passt'];
+  return explained(day.name, () => showDay(day, exercises, wishes), h('span', { class: 'value-head' },
+    h('span', {}, day.name), h('span', { class: 'value-number' }, `${day.minutes} min`, badge(status, label))));
 }
 
-const wishesText = (wishes) => [
-  `${wishes.minMinutes}–${wishes.maxMinutes} min`,
-  wishes.focus.length && `Schwerpunkt: ${shortList(wishes.focus)}`,
-  wishes.minor.length && `weniger wichtig: ${shortList(wishes.minor)}`,
-].filter(Boolean).join(' · ');
-
-function editWishes(saved, exercises) {
-  const wishes = structuredClone(saved);
-  let queue = Promise.resolve();
-  const save = () => {
-    const snapshot = structuredClone(wishes);
-    queue = queue.then(() => saveWishes(snapshot)).catch((error) => {
-      console.error(error);
-      toast('Die Wünsche konnten nicht gespeichert werden.', true);
-    });
-  };
-  const minutes = { step: 5, min: 10, max: 240, unit: 'min', mode: 'numeric' };
-  // „von“ und „bis“ schieben sich gegenseitig mit.
-  const from = stepper({ ...minutes, label: 'Dauer von', value: wishes.minMinutes,
-    onchange: (v) => { if (v === null) return; wishes.minMinutes = v; if (wishes.maxMinutes < v) to.show(wishes.maxMinutes = v); save(); } });
-  const to = stepper({ ...minutes, label: 'Dauer bis', value: wishes.maxMinutes,
-    onchange: (v) => { if (v === null) return; wishes.maxMinutes = v; if (wishes.minMinutes > v) from.show(wishes.minMinutes = v); save(); } });
-
-  const areas = h('div');
-  const drawAreas = () => {
-    const picker = (key, other) => h('div', { class: 'chips wrap' }, Object.entries(AREAS).map(([id, area]) => h('button', {
-      type: 'button', class: 'chip', 'aria-pressed': String(wishes[key].includes(id)),
-      onclick: () => {
-        wishes[key] = wishes[key].includes(id) ? wishes[key].filter((a) => a !== id) : [...wishes[key], id];
-        wishes[other] = wishes[other].filter((a) => a !== id);
-        drawAreas();
-        save();
-      },
-    }, area.name)));
-    areas.replaceChildren(h('h3', {}, 'Schwerpunkte'), picker('focus', 'minor'), h('h3', {}, 'Weniger wichtig'), picker('minor', 'focus'));
-  };
-  drawAreas();
-
-  const excluded = h('div');
-  const drawExcluded = () => excluded.replaceChildren(
-    h('h3', {}, 'Diese Übungen nie vorschlagen'),
-    h('div', { class: 'list' }, wishes.excluded.filter((id) => exercises.has(id)).map((id) => h('div', { class: 'row-group' },
-      h('span', { class: 'row-text' }, exercises.get(id).name),
-      button('Entfernen', () => { wishes.excluded = wishes.excluded.filter((e) => e !== id); drawExcluded(); save(); }, 'quiet small')))),
-    button('Übung ausschließen', safely(async () => {
-      const exercise = await pickExercise('Übung ausschließen');
-      if (!exercise) return;
-      exercises.set(exercise.id, exercise); // könnte gerade erst angelegt worden sein
-      wishes.excluded = [...new Set([...wishes.excluded, exercise.id])];
-      drawExcluded();
-      save();
-    })));
-  drawExcluded();
-
-  return openSheet('Deine Wünsche', (close) => h('div', { class: 'form' },
-    info('Der Coach richtet sich bei allen Plänen danach.'),
-    from, to, areas, excluded,
-    button('Fertig', () => close(), 'primary')), { tall: true }).then(() => queue);
+export function ratioRow(plan, result) {
+  const unbalanced = result.problems.some((p) => p.kind === 'verhaeltnis');
+  return explained('Drücken und Ziehen', () => showRatio(plan, result), h('span', { class: 'value-head' },
+    h('span', {}, `${formatNumber(result.push)} zu ${formatNumber(result.pull)} Sätze`),
+    h('span', { class: 'value-number' }, badge(unbalanced ? 'viel' : 'passt', unbalanced ? 'unausgewogen' : 'passt'))));
 }
 
 // ---- Bildschirm ----
@@ -238,23 +185,6 @@ export async function renderCoach(root, planId) {
     h('p', {}, 'Ohne diese Angabe sind die Sätze unvollständig. Hinweise zu fehlenden Sätzen kommen erst danach.'),
     button('Muskeln angeben', safely(async () => { if (await askMuscles(exercise, wishes)) await redraw({ top: true }); }), 'primary')));
 
-  const areaRow = ([id, { sets, status }]) => {
-    const importance = wishes.focus.includes(id) ? 'Schwerpunkt' : wishes.minor.includes(id) ? 'weniger wichtig' : null;
-    return explained(areaName(id), () => showArea(id, plan, result, exercises),
-      h('span', { class: 'value-head' },
-        h('span', {}, areaName(id), importance && h('span', { class: 'importance' }, importance)),
-        h('span', { class: 'value-number' }, formatSets(sets), badge(status))),
-      bar(sets, status));
-  };
-
-  const dayRow = (day) => {
-    const [status, label] = day.minutes > wishes.maxMinutes ? ['viel', 'zu lang']
-      : day.minutes < wishes.minMinutes ? ['knapp', 'kürzer als gewünscht'] : ['passt', 'passt'];
-    return explained(day.name, () => showDay(day, exercises, wishes), h('span', { class: 'value-head' },
-      h('span', {}, day.name), h('span', { class: 'value-number' }, `${day.minutes} min`, badge(status, label))));
-  };
-
-  const unbalanced = result.problems.some((p) => p.kind === 'verhaeltnis');
   const wishesRow = row('Deine Wünsche', wishesText(wishes), safely(async () => {
     await editWishes(wishes, exercises);
     await redraw();
@@ -287,18 +217,16 @@ export async function renderCoach(root, planId) {
 
     h('h2', {}, 'Sätze pro Woche'),
     info(`Die Markierung im Balken zeigt den Sollbereich von ${LIMITS.weekGood} bis ${LIMITS.weekHigh} Sätzen.${result.missing.length ? ' Achtung: Die Werte sind unvollständig.' : ''}`),
-    h('div', { class: 'list' }, Object.entries(result.areas).map(areaRow)),
+    areaRows(plan, result, exercises, wishes),
     h('h3', {}, 'Weitere Muskeln, ohne Sollbereich'),
     h('div', { class: 'list' }, Object.keys(OTHER_AREAS).map((id) => explained(areaName(id), () => showArea(id, plan, result, exercises),
       h('span', { class: 'value-head' }, h('span', {}, areaName(id)), h('span', { class: 'value-number' }, formatSets(result.other[id].sets)))))),
 
     h('h2', {}, 'Dauer pro Tag'),
-    h('div', { class: 'list' }, result.days.map(dayRow)),
+    h('div', { class: 'list' }, result.days.map((day) => dayRow(day, exercises, wishes))),
 
     h('h2', {}, 'Drücken und Ziehen'),
-    h('div', { class: 'list' }, explained('Drücken und Ziehen', () => showRatio(plan, result), h('span', { class: 'value-head' },
-      h('span', {}, `${formatNumber(result.push)} zu ${formatNumber(result.pull)} Sätze`),
-      h('span', { class: 'value-number' }, badge(unbalanced ? 'viel' : 'passt', unbalanced ? 'unausgewogen' : 'passt'))))),
+    h('div', { class: 'list' }, ratioRow(plan, result)),
 
     result.uncounted.length ? h('h2', {}, 'Nicht mitgezählt') : '',
     h('div', { class: 'list' }, result.uncounted.map((id) => row(exercises.get(id).name, 'Antippen, um Muskeln anzugeben',

@@ -62,11 +62,13 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   die Taste „Weiter“ bleiben bewusst ohne Übungsbilder.
 - **Version 1.4.0:** Coach Teil A, „Plan prüfen“: Sätze pro Muskel, Dauer, Hinweise mit Vorschlägen, Übernehmen, Ignorieren,
   Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
+- **Version 1.5.0:** Coach Teil B, „Plan erstellen“, dazu Favoriten (Stern) und Wünsche zu Tagen und Geräten. Am PC getestet
+  (iPhone-Größe, offline). Noch nicht veröffentlicht: Das OK des Besitzers fehlt.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
-- **Coach Teil B („Plan erstellen“) erst nach OK des Besitzers zu Teil A bauen.** Plan dafür im Abschnitt „Coach“.
+- 1.5.0 veröffentlichen, sobald der Besitzer zustimmt. Danach iPhone-Test von „Plan prüfen“ und „Plan erstellen“.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
@@ -99,6 +101,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Coach: unterer Rücken | Eigener Wert ohne Sollbereich, wie Unterarme und Innenseite Oberschenkel | Kreuzheben ließe den Rücken sonst besser aussehen |
 | Coach: Häufigkeit | Einheiten pro Woche ÷ Tage mit Übungen, Wochentage ändern daran nichts | Die App geht die Tage im Kreis durch |
 | Coach: „kein Bankdrücken“ | Alle vier Varianten (Langhantel, Kurzhantel, flach, schräg) werden nie vorgeschlagen, änderbar | Wunsch des Besitzers |
+| Coach: anspruchsvolle Übungen | Dips, Klimmzüge, Liegestütze und Kreuzheben nur, wenn der Entwurf dadurch klar besser wird, oder als Favorit | Lassen sich schwer leichter machen oder brauchen viel Übung |
+| Coach: Entwurf | Bleibt nur im Arbeitsspeicher, bis gespeichert wird. Speichern legt immer einen neuen Plan an | Vorhandene Pläne bleiben sicher |
 | Coach: Speicherort | Wünsche und Ignoriertes in `meta`, Wochentage als `weekdays` am Plantag | Keine Migration nötig |
 
 ## Projektaufbau
@@ -110,6 +114,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
 - `js/coach-rules.js` alle Regeln, Grenzwerte, Muskelgruppen, Bewegungsarten und Standardwünsche des Coachs
 - `js/coach.js` Berechnung: prüfen, Vorschläge suchen und vergleichen, Texte dazu (ohne Datenbank und Oberfläche)
+- `js/coach-builder.js` Entwurf bauen, prüfen, Kompromisse, Tauschen (ebenfalls reine Berechnung)
 - `js/coach-store.js` Wünsche, Ignorieren, Übernehmen, Rückgängig
 - `js/media.js` Übungs-ID → Animation, Anleitung, Tipps; `media/` Videos und Vorschaubilder
 - `js/body.js` eigene Körperfigur (SVG) mit Haupt- und Hilfsmuskeln
@@ -118,7 +123,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“)
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
@@ -127,7 +132,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
 
 - `exercises`: `id`, `name`, `equipment`, `primary[]` und `secondary[]` (Haupt- und Hilfsmuskeln),
-  `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`
+  `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`, freiwillig `favorite`
 - `plans`: `id`, `name`, `active`, `sessionsPerWeek`, `days[]` mit `items[]`
   (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`), je Tag freiwillig `weekdays[]` (1 = Montag bis 7 = Sonntag)
 - `goals`: `validFrom`, `sessionsPerWeek`, `planId`: ab wann welches Wochenziel galt (für Wochen-Streaks)
@@ -146,16 +151,18 @@ Teil A („Plan prüfen“) ist gebaut. So arbeitet er: `analyse` findet Problem
 alle passenden Änderungen komplett durch und nimmt die beste. Verworfen wird alles, was den Plan insgesamt nicht verbessert oder ein
 gleich wichtiges oder wichtigeres Problem auslöst. Übungen ohne Muskelangabe werden erfragt, nie geschätzt.
 
-Teil B („Plan erstellen“), noch nicht gebaut, mit dem Besitzer abgestimmt:
-- Wünsche zum Antippen: Tage pro Woche (2–5), Dauer, Schwerpunkte, weniger wichtige Muskeln, Sätze und Wiederholungen, Pause, Geräte, Ausschlüsse.
-  Standard: 3 Tage, 60–80 min, 4 × 6–8, 2:30 Pause, Schwerpunkt Arme, Schultern und Brust, Beine weniger wichtig. Bauch ist normal wichtig.
-- Grundgerüst, wenn Beine weniger wichtig sind: 2 Tage Ganzkörper mit wenig Beinen; 3 Tage 2× Oberkörper, 1× Beine;
-  4 Tage Drücken, Beine, Ziehen, Arme und Schultern; 5 Tage Drücken, Ziehen, Beine, Oberkörper, Arme und Schultern.
-- Sonst: 2 und 3 Tage Ganzkörper; 4 Tage 2× Oberkörper, 2× Unterkörper; 5 Tage Drücken, Ziehen, Beine, Oberkörper, Unterkörper. Die Wahl kurz begründen.
-- Erst große Übungen (`compound`), dann kleine für die Schwerpunkte, bis die Zeit voll ist. Favoriten bevorzugen (neuer Stern an den Übungen).
-- Entwurf mit Teil A prüfen und verbessern. Jede Übung lässt sich gegen eine ähnliche tauschen. Erst danach speichern, immer als neuer Plan.
-- Passen die Wünsche nicht zusammen, das klar sagen und einen Kompromiss vorschlagen.
-- Pflichttest: Für alle Tage und Dauern werden die Ausschlüsse eingehalten.
+Teil B („Plan erstellen“) ist gebaut, erreichbar über den Tab „Pläne“:
+- Wünsche (`coachWishes`) gelten für beide Teile. Die Trainingstage (2–5) stehen nur bei „Plan erstellen“. Standardwerte: `DEFAULT_WISHES`.
+- Grundgerüste stehen in `FRAMES`. Sind mindestens drei der vier Beinmuskeln „weniger wichtig“, gilt `legsMinor`, sonst `normal`.
+- `buildDraft` setzt erst die großen Übungen des Gerüsts. Dann füllt es mit der Übung auf, die dem ganzen Plan am meisten bringt,
+  bis die Zeit voll ist oder nichts mehr hilft, und verbessert durch Tauschen. Gemessen wird mit `analyse` aus Teil A und den Punkten in `BUILD`.
+  Gleiche Wünsche ergeben immer denselben Entwurf.
+- `judge` nennt, was nicht zusammenpasst, und rechnet Kompromisse komplett durch (Pause, Dauer, Tage, Sätze). Sie gelten erst nach Antippen
+  und ändern dann die Wünsche. Nach einem Tausch gibt es keine Kompromisse mehr, weil sie den Entwurf neu bauen würden.
+- Übungen ohne Muskelangabe, ausgeblendete und ausgeschlossene kommen nie in einen Entwurf (`usable` in `js/coach.js`).
+  Von Hand darf der Besitzer beim Tauschen über „Alle Übungen zeigen“ jede Übung wählen.
+- Die gewünschten Sätze pro Übung hält der Entwurf ein (weniger nur, wenn die Zeit knapp ist). „Plan prüfen“ kann danach trotzdem noch Feinheiten
+  vorschlagen, zum Beispiel einen Satz mehr für den Bauch.
 
 ## Später (noch nicht bauen)
 

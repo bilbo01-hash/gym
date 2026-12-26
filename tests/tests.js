@@ -3,6 +3,7 @@ import * as backup from '../js/backup.js';
 import { bodyFigure, dayMuscles, drawnMuscles } from '../js/body.js';
 import { CATALOG, MUSCLES, samplePlan } from '../js/catalog.js';
 import * as coach from '../js/coach.js';
+import * as builder from '../js/coach-builder.js';
 import * as rules from '../js/coach-rules.js';
 import * as coachStore from '../js/coach-store.js';
 import * as db from '../js/db.js';
@@ -599,6 +600,140 @@ test('Coach: Wünsche und Wochentage überstehen Export und Import, Unsinn fäll
   equal([repaired.maxMinutes, repaired.focus, repaired.minor], [80, rules.DEFAULT_WISHES.focus, []]);
   await coachStore.forgetPlan('beispielplan');
   equal(await coachStore.getIgnored('beispielplan'), {});
+});
+
+// ---- Coach: Plan erstellen ----
+
+const draftIds = (draft) => draft.days.map((d) => d.items.map((i) => i.exerciseId));
+const areaSets = (draft, wishes, exercises = known) =>
+  Object.fromEntries(Object.entries(coach.analyse(builder.draftPlan(draft), exercises, wishes).areas).map(([id, a]) => [id, a.sets]));
+
+// Prüft alles, was für jeden Entwurf gelten muss.
+function checkDraft(draft, wishes, exercises, where) {
+  const expected = builder.frameFor(wishes).days.length;
+  equal(draft.days.length, expected, `Tage: ${where}`);
+  for (const day of draft.days) {
+    if (coach.minutesOf(day.items) > wishes.maxMinutes) throw new Error(`zu lang: ${where}`);
+    const kinds = day.items.map((i) => rules.movementOf(i.exerciseId));
+    equal(new Set(kinds).size, kinds.length, `fast gleiche Übungen: ${where}`);
+    const big = day.items.map((i) => rules.isCompound(i.exerciseId));
+    equal(big, [...big].sort((a, b) => b - a), `große Übungen zuerst: ${where}`);
+    for (const item of day.items) {
+      const e = exercises.get(item.exerciseId);
+      if (wishes.excluded.includes(e.id)) throw new Error(`ausgeschlossen ${e.id}: ${where}`);
+      if (!wishes.equipment.includes(e.equipment)) throw new Error(`Gerät fehlt ${e.id}: ${where}`);
+      if (e.archived || !e.primary.length) throw new Error(`nicht erlaubt ${e.id}: ${where}`);
+      if (item.sets > wishes.sets || item.sets < Math.min(2, wishes.sets)) throw new Error(`Sätze ${item.sets}: ${where}`);
+      equal([item.repMin, item.repMax, item.restSec], [wishes.repMin, wishes.repMax, wishes.restSec], where);
+    }
+  }
+  const ids = draft.days.flatMap((d) => d.items.map((i) => i.id));
+  equal(new Set(ids).size, ids.length, `doppelte Kennung: ${where}`);
+}
+
+test('Plan erstellen: Standardwünsche ergeben 2× Oberkörper und 1× Beine, je 6 Übungen und 76 Minuten', () => {
+  const wishes = wish();
+  const draft = builder.buildDraft(wishes, known);
+  checkDraft(draft, wishes, known, 'Standard');
+  equal(draft.days.map((d) => [d.name, d.items.length, coach.minutesOf(d.items)]),
+    [['Oberkörper A', 6, 76], ['Beine', 6, 76], ['Oberkörper B', 6, 76]]);
+  const sets = areaSets(draft, wishes);
+  for (const area of wishes.focus) equal(sets[area] >= 10 && sets[area] <= 20, true, `${area}: ${sets[area]}`);
+  equal(draftIds(draft).flat().some((id) => id.includes('bank')), false, 'kein Bankdrücken');
+  equal(builder.judge(draft, wishes, known), { problems: [], notes: [], compromises: [] });
+  equal(draft, builder.buildDraft(wishes, known), 'gleiche Wünsche, gleicher Entwurf');
+});
+
+test('Plan erstellen: Ausschlüsse, Geräte und Höchstdauer gelten bei allen Tagen und Dauern', () => {
+  const next = random(11);
+  const devices = rules.DEFAULT_WISHES.equipment;
+  for (const days of [2, 3, 4, 5]) {
+    for (const maxMinutes of [10, 20, 30, 45, 60, 80, 100, 150]) {
+      const own = Array.from({ length: 12 }, () => CATALOG[Math.floor(next() * CATALOG.length)].id);
+      for (const excluded of [rules.DEFAULT_WISHES.excluded, own]) {
+        const wishes = wish({
+          days, maxMinutes, minMinutes: Math.max(10, maxMinutes - 20), excluded,
+          minor: next() < 0.5 ? [] : rules.DEFAULT_WISHES.minor,
+          equipment: excluded === own ? devices.filter(() => next() < 0.7) : devices,
+        });
+        const draft = builder.buildDraft(wishes, known, { quick: true });
+        const where = `${days} Tage, ${maxMinutes} min, ${wishes.equipment}, ohne ${excluded}`;
+        checkDraft(draft, wishes, known, where);
+        const text = JSON.stringify(builder.judge(draft, wishes, known, { compromises: false }));
+        if (/undefined|NaN/.test(text)) throw new Error(`${text}: ${where}`);
+      }
+    }
+  }
+});
+
+test('Plan erstellen: das Grundgerüst passt zu Tagen und Beinen', () => {
+  const names = (changes) => builder.frameFor(wish(changes)).days.map((d) => d.name);
+  equal(names({ days: 3 }), ['Oberkörper A', 'Beine', 'Oberkörper B']);
+  equal(names({ days: 3, minor: [] }), ['Ganzkörper A', 'Ganzkörper B', 'Ganzkörper C']);
+  equal(names({ days: 4, minor: [] }), ['Oberkörper A', 'Unterkörper A', 'Oberkörper B', 'Unterkörper B']);
+  equal(names({ days: 4 }), ['Drücken', 'Beine', 'Ziehen', 'Arme und Schultern']);
+  for (const frames of Object.values(rules.FRAMES)) {
+    for (const [n, frame] of Object.entries(frames)) {
+      equal([frame.days.length, frame.reason.length > 20], [Number(n), true]);
+      const areas = Object.keys({ ...rules.AREAS, ...rules.OTHER_AREAS });
+      for (const day of frame.days) {
+        for (const a of day.areas) if (!areas.includes(a)) throw new Error(a);
+        for (const m of day.big.flat()) if (!rules.MOVEMENTS[m]?.compound) throw new Error(m);
+      }
+    }
+  }
+});
+
+test('Plan erstellen: Favoriten werden bevorzugt', () => {
+  const exercises = new Map(CATALOG.map((e) => [e.id, { ...e, favorite: ['klimmzuege', 'french_press'].includes(e.id) }]));
+  const used = draftIds(builder.buildDraft(wish(), exercises)).flat();
+  equal([used.includes('klimmzuege'), used.includes('french_press')], [true, true]);
+});
+
+test('Plan erstellen: unpassende Wünsche werden benannt, Kompromisse halten ihr Versprechen', () => {
+  const wishes = wish({ minMinutes: 30, maxMinutes: 45 });
+  const verdict = builder.judge(builder.buildDraft(wishes, known), wishes, known);
+  equal([verdict.problems.length > 0, verdict.compromises.length], [true, 2]);
+  for (const { changes, effect } of verdict.compromises) {
+    const next = { ...wishes, ...changes };
+    const after = builder.judge(builder.buildDraft(next, known), next, known, { compromises: false });
+    equal(after.problems.length === 0, effect.includes('Nichts Wichtiges'), JSON.stringify(changes));
+  }
+  const none = wish({ equipment: [] });
+  equal(builder.judge(builder.buildDraft(none, known), none, known).problems[0].startsWith('Mit deinen Geräten'), true);
+  const tiny = wish({ minMinutes: 10, maxMinutes: 10 });
+  const draft = builder.buildDraft(tiny, known);
+  equal(builder.judge(draft, tiny, known).problems.some((p) => p.startsWith('In 10 min')), true);
+});
+
+test('Plan erstellen: Tauschen bietet nur Ähnliches und Erlaubtes an', () => {
+  const wishes = wish();
+  const draft = builder.buildDraft(wishes, known);
+  for (const day of draft.days) {
+    for (const item of day.items) {
+      const similar = builder.similarTo(item.id, draft, known, wishes);
+      const own = known.get(item.exerciseId);
+      for (const e of similar) {
+        if (wishes.excluded.includes(e.id) || day.items.some((i) => i.exerciseId === e.id)) throw new Error(e.id);
+        const [a, b] = [coach.loadOf(own), coach.loadOf(e)];
+        if (!Object.keys(a).some((k) => a[k] === 1 && b[k] === 1)) throw new Error(`${own.id} → ${e.id}`);
+      }
+      if (similar.length) {
+        const next = builder.swapInDraft(draft, item.id, similar[0].id);
+        equal(draftIds(next).flat().filter((id, i) => id !== draftIds(draft).flat()[i]), [similar[0].id]);
+      }
+    }
+  }
+});
+
+test('Plan erstellen: Speichern legt einen neuen Plan an, vorhandene bleiben unverändert', async () => {
+  await store.seed();
+  const before = await store.listPlans();
+  const { days, sessionsPerWeek } = builder.draftPlan(builder.buildDraft(wish(), await store.exerciseMap()));
+  const saved = await store.addPlan({ name: 'Neu', days, sessionsPerWeek });
+  equal((await store.listPlans()).filter((p) => p.id !== saved.id), before);
+  equal([saved.active, saved.sessionsPerWeek, (await store.activePlan()).id], [false, 3, 'beispielplan']);
+  backup.parseImport(JSON.stringify(await backup.createExport()));
 });
 
 const list = document.getElementById('list');

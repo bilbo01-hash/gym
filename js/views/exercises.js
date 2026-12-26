@@ -5,6 +5,7 @@ import { button, chips, confirmSheet, emptyState, h, header, openSheet, row, saf
 import { exerciseThumb, showTechnique, withTechnique } from './technique.js';
 
 const ALL = 'Alle';
+const FAVORITES = 'Favoriten';
 const HIDDEN = 'Ausgeblendet';
 let filter = ALL;
 let search = '';
@@ -14,6 +15,8 @@ const groupsOf = (exercise) => exercise.primary.map((id) => MUSCLES[id]?.group);
 const describe = (exercise) => `${muscleNames(exercise.primary)} · ${EQUIPMENT[exercise.equipment] ?? 'Sonstiges'}`;
 const subtitle = (exercise) => muscleNames(exercise.primary) || (EQUIPMENT[exercise.equipment] ?? 'Sonstiges');
 
+const nameWithStar = (exercise) => (exercise.favorite ? [h('span', { class: 'favorite', role: 'img', 'aria-label': 'Favorit' }, '★'), ` ${exercise.name}`] : exercise.name);
+
 // Suchfeld, Filter und Liste. Wird in der Übungsliste und beim Auswählen benutzt.
 // toRow(übung) liefert die Zeile. draw(neueListe) zeichnet neu, Suche und Filter bleiben dabei stehen.
 function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }) {
@@ -21,7 +24,7 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
   const filters = h('div');
   const draw = (updated = exercises) => {
     exercises = updated;
-    const options = [ALL, ...GROUPS];
+    const options = [ALL, ...(exercises.some((e) => e.favorite && !e.archived) ? [FAVORITES] : []), ...GROUPS];
     if (showHidden && exercises.some((e) => e.archived)) options.push(HIDDEN);
     if (!options.includes(state.filter)) state.filter = ALL;
     const scrolled = filters.firstChild?.scrollLeft ?? 0;
@@ -30,7 +33,7 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
     const words = state.search.trim().toLocaleLowerCase('de').split(/\s+/);
     const hits = exercises.filter((e) =>
       (state.filter === HIDDEN ? e.archived : !e.archived)
-      && ([ALL, HIDDEN].includes(state.filter) || groupsOf(e).includes(state.filter))
+      && ([ALL, HIDDEN].includes(state.filter) || (state.filter === FAVORITES ? e.favorite : groupsOf(e).includes(state.filter)))
       && words.every((word) => `${e.name} ${describe(e)}`.toLocaleLowerCase('de').includes(word)));
     list.replaceChildren(...(hits.length ? hits.map(toRow) : [emptyState('Keine passende Übung gefunden.')]), footer ?? '');
   };
@@ -49,7 +52,14 @@ export async function renderExercises(root) {
     get search() { return search; }, set search(value) { search = value; },
   };
   const open = safely(async (exercise) => {
-    const action = await showTechnique(exercise, exercise.name, (close) => button('Übung anpassen', () => close('edit'), 'quiet'));
+    const action = await showTechnique(exercise, exercise.name, (close) => h('div', { class: 'stack' },
+      button(exercise.favorite ? 'Kein Favorit mehr' : '★ Als Favorit merken', () => close('favorite')),
+      button('Übung anpassen', () => close('edit'), 'quiet')));
+    if (action === 'favorite') {
+      await saveExercise({ ...exercise, favorite: !exercise.favorite });
+      toast(exercise.favorite ? 'Kein Favorit mehr' : 'Als Favorit gemerkt');
+      browser.draw(await listExercises());
+    }
     if (action === 'edit' && await adjustExercise(exercise)) browser.draw(await listExercises());
   });
   const create = safely(async () => {
@@ -59,7 +69,7 @@ export async function renderExercises(root) {
   });
   const browser = exerciseBrowser(await listExercises(), {
     state, showHidden: true,
-    toRow: (e) => row(e.name, subtitle(e), () => open(e), { leading: exerciseThumb(e, { lazy: true }) }),
+    toRow: (e) => row(nameWithStar(e), subtitle(e), () => open(e), { leading: exerciseThumb(e, { lazy: true }) }),
   });
   root.replaceChildren(
     header('Übungen'),
@@ -143,7 +153,7 @@ export async function pickExercise(title = 'Übung auswählen') {
   const exercises = await listExercises();
   const picked = await openSheet(title, (close) => exerciseBrowser(exercises, {
     state: { filter: ALL, search: '' },
-    toRow: (e) => withTechnique(e, e.name, row(e.name, subtitle(e), () => close(e))),
+    toRow: (e) => withTechnique(e, e.name, row(nameWithStar(e), subtitle(e), () => close(e))),
     footer: button('Eigene Übung anlegen', () => close('neu')),
   }).elements, { tall: true });
   return picked === 'neu' ? createExercise() : picked;

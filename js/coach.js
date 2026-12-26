@@ -169,13 +169,20 @@ export function applyChange(plan, change) {
   return { ...plan, days: plan.days.map((d) => (d.id === change.dayId ? { ...d, items: edit(d.items) } : d)) };
 }
 
+// Übungen, die der Coach vorschlagen darf
+export const usable = (exercises, wishes) => [...exercises.values()].filter((e) =>
+  e.primary.length && !e.archived && !wishes.excluded.includes(e.id) && wishes.equipment.includes(e.equipment));
+
 function changesFor(problem, plan, exercises, wishes, result) {
-  const pool = [...exercises.values()].filter((e) => e.primary.length && !e.archived && !wishes.excluded.includes(e.id));
+  const pool = usable(exercises, wishes);
   const loadIn = (area) => (exerciseId) => loadOf(exercises.get(exerciseId))[area] ?? 0;
   const inPlan = new Set(plan.days.flatMap((d) => d.items.map((i) => i.exerciseId)));
   const { cost, minSets, maxSets } = SUGGESTIONS;
   const changes = [];
-  const push = (price, change) => changes.push({ ...change, cost: price + (change.repeats ? cost.repeated : 0) });
+  const push = (price, change) => {
+    const favorite = exercises.get(change.exerciseId ?? change.item?.exerciseId)?.favorite;
+    changes.push({ ...change, cost: price + (change.repeats ? cost.repeated : 0) + (favorite ? cost.favorite : 0) });
+  };
   // Nie eine fast gleiche Übung am selben Tag und nichts, was nicht zum Tag passt
   const fits = (day, exercise, without) => suitsDay(exercise, day, exercises)
     && day.items.every((i) => i === without || movementOf(i.exerciseId) !== movementOf(exercise.id));

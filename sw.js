@@ -9,10 +9,10 @@ const CACHE = PREFIX + self.APP_VERSION;
 const FILES = [
   './', 'version.js', 'manifest.webmanifest', 'css/app.css',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'js/app.js', 'js/backup.js', 'js/body.js', 'js/catalog.js', 'js/coach.js', 'js/coach-rules.js', 'js/coach-store.js', 'js/db.js', 'js/format.js', 'js/media.js', 'js/store.js',
+  'js/app.js', 'js/backup.js', 'js/body.js', 'js/catalog.js', 'js/coach.js', 'js/coach-builder.js', 'js/coach-rules.js', 'js/coach-store.js', 'js/db.js', 'js/format.js', 'js/media.js', 'js/store.js',
   'js/timer.js', 'js/ui.js', 'js/update.js',
-  'js/views/coach.js', 'js/views/exercises.js', 'js/views/history.js', 'js/views/home.js', 'js/views/plans.js', 'js/views/settings.js',
-  'js/views/technique.js', 'js/views/workout.js',
+  'js/views/coach.js', 'js/views/create.js', 'js/views/exercises.js', 'js/views/history.js', 'js/views/home.js', 'js/views/plans.js', 'js/views/settings.js',
+  'js/views/technique.js', 'js/views/wishes.js', 'js/views/workout.js',
 ];
 
 // Videos und Vorschaubilder bleiben über App-Updates hinweg gespeichert und werden nur einmal geladen.
