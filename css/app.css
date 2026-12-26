@@ -10,6 +10,9 @@
   --green-press: #a9e8b5;
   --on-green: #102b17;
   --red: #ff9d94;
+  --blue: #2f7dfa;
+  --blue-light: #a9cbff;
+  --clip-bg: #ebece9;
   --edge: 16px;
   --top: env(safe-area-inset-top, 0px);
   --bottom: env(safe-area-inset-bottom, 0px);
@@ -155,6 +158,69 @@ button.set:active { background: var(--raised); }
 .entry-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .entry-head h2 { flex: none; }
 .entry-head .chip { flex: 0 1 auto; }
+
+
+/* Animation und Muskeln */
+.stage { position: relative; flex: none; height: clamp(120px, 24dvh, 240px); border-radius: 18px; overflow: hidden; background: var(--clip-bg); transition: height .25s ease-out; }
+/* In der Pause braucht die Zeitanzeige Platz: Animation flacher, damit Name und Sätze sichtbar bleiben. */
+body:has(#timer:not([hidden])) .page > .stage { height: clamp(110px, 16dvh, 160px); }
+.in-workout .page { gap: 10px; }
+.stage.plain { display: flex; justify-content: center; padding: 12px; background: var(--raised); }
+.sheet .stage { height: min(calc(100vw - 32px), 44dvh); }
+/* Blaue Fläche im Mischmodus: ändert nur den Farbton, die graue Figur bleibt grau. */
+.clip { position: relative; isolation: isolate; overflow: hidden; background: var(--clip-bg); }
+.clip::after { content: ""; position: absolute; inset: 0; z-index: 2; background: #1e6eeb; mix-blend-mode: hue; pointer-events: none; }
+.stage .clip { height: 100%; border-radius: inherit; }
+/* Weicher Übergang vom quadratischen Video zur breiteren Karte */
+.stage .clip::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; z-index: 1; aspect-ratio: 1; transform: translateX(-50%); background: linear-gradient(90deg, var(--clip-bg), transparent 9%, transparent 91%, var(--clip-bg)); pointer-events: none; }
+.clip video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.clip video::-webkit-media-controls, .clip video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+.clip-toggle { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgb(17 20 18 / .72); cursor: pointer; }
+.stage.waiting .clip-toggle { visibility: hidden; }
+.stage.stopped .clip-toggle { left: 50%; bottom: 50%; width: 64px; height: 64px; transform: translate(-50%, 50%); }
+.stage.stopped .clip-toggle .icon { width: 36px; height: 36px; }
+.stage-action.btn { position: absolute; top: 8px; right: 8px; width: auto; }
+
+.body-figure { display: block; height: 100%; max-width: 100%; }
+.body-figure .skin { fill: #3a423d; }
+.body-figure .muscle { fill: #4d5751; }
+.body-figure .muscle.main { fill: var(--blue); }
+.body-figure .muscle.helper { fill: var(--blue-light); }
+
+.thumbs { position: relative; display: flex; flex: none; gap: 10px; overflow-x: auto; margin: 0 calc(var(--edge) * -1); padding: 3px var(--edge); scrollbar-width: none; }
+.thumbs::-webkit-scrollbar { display: none; }
+.thumb-btn { position: relative; flex: none; width: 60px; height: 60px; padding: 4px; border: 2px solid var(--control); border-radius: 50%; background: transparent; cursor: pointer; }
+.thumb-btn.active { border-color: var(--green); border-width: 3px; padding: 3px; }
+.thumb { display: flex; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.thumb:not(.clip) { padding: 5px 0; background: var(--raised); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-btn.done:not(.active) .thumb { opacity: .5; }
+.thumb-check { position: absolute; right: -3px; bottom: -3px; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--bg); border-radius: 50%; background: var(--green); color: var(--on-green); }
+.thumb-check .icon { width: 14px; height: 14px; stroke-width: 3.5; }
+
+.muscles { display: flex; align-items: center; gap: 18px; }
+.muscles .body-figure { flex: none; width: 46%; height: auto; }
+.muscle-lists { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.muscle-title { display: flex; align-items: center; gap: 8px; }
+.muscle-title::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--blue); }
+.muscle-title.helper::before { background: var(--blue-light); }
+.guide { display: flex; flex-direction: column; gap: 8px; }
+.guide ol { list-style: decimal; }
+.guide ul { list-style: disc; }
+.guide li { margin-left: 22px; padding-left: 4px; }
+.guide li + li { margin-top: 8px; }
+.guide li::marker { color: var(--muted); }
+
+.cards { display: flex; flex-direction: column; gap: 10px; }
+.card { padding: 14px 16px; border-radius: 18px; background: var(--raised); }
+.card:active { background: var(--control); }
+.card .row-title { font-size: 19px; font-weight: 600; }
+.card .row-text .muted { display: flex; flex-direction: column; gap: 4px; }
+.card-names { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.card .body-figure { flex: none; width: auto; height: 104px; }
+.hero-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hero-head > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hero-head .body-figure { flex: none; height: 124px; }
 
 /* Pausenleiste */
 #timer { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px var(--edge); overflow: hidden; background: #18261c; }

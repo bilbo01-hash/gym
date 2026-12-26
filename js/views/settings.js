@@ -10,6 +10,13 @@ const summary = (data) => {
   return `${plural(done, 'Training', 'Trainings')}, ${plural(data.sets?.length ?? 0, 'Satz', 'Sätze')} und ${plural(data.plans?.length ?? 0, 'Plan', 'Pläne')}`;
 };
 
+const source = (title, sub, url) => {
+  const link = row(title, sub, url);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  return link;
+};
+
 const backToStart = () => { location.hash = '#/training'; };
 
 export async function renderSettings(root) {
@@ -83,5 +90,10 @@ export async function renderSettings(root) {
       h('span', { class: 'muted' }, 'Nur bei eingeschaltetem Display')), sound),
     button('Ton testen', () => { prepareSound(); playSignal(); }),
     h('h2', {}, 'Über die App'),
-    h('p', { class: 'muted' }, `Version ${self.APP_VERSION}. ${persisted ? 'Der Speicher ist vor automatischem Aufräumen geschützt.' : 'Der Browser hat dauerhaften Speicher noch nicht zugesagt. Sichere deine Daten regelmäßig.'}`));
+    h('p', { class: 'muted' }, `Version ${self.APP_VERSION}. ${persisted ? 'Der Speicher ist vor automatischem Aufräumen geschützt.' : 'Der Browser hat dauerhaften Speicher noch nicht zugesagt. Sichere deine Daten regelmäßig.'}`),
+    h('h2', {}, 'Quellen'),
+    h('div', { class: 'list' },
+      source('Exercise data by RepDB (repdb.co)', 'Anleitungen und Tipps', 'https://repdb.co'),
+      source('free-exercise-3d', 'Animationen, frei nutzbar (CC0)', 'https://github.com/webmatehq/free-exercise-3d')),
+    h('p', { class: 'muted' }, 'Animationen und Anleitungen dienen nur zur Orientierung. Sie sind nicht medizinisch geprüft und ersetzen keine Beratung.'));
 }

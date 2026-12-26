@@ -1,8 +1,10 @@
 import { exportIsDue } from '../backup.js';
+import { bodyFigure, dayMuscles } from '../body.js';
 import { formatRange, formatTime, plural } from '../format.js';
 import { activePlan, activeWorkout, exerciseMap, finishedWorkouts, getMeta, nextDay, setsOf, startWorkout } from '../store.js';
-import { button, emptyState, h, header, iconButton, row, safely } from '../ui.js';
+import { button, emptyState, h, header, iconButton, safely } from '../ui.js';
 import { applyUpdate, updateIsReady } from '../update.js';
+import { dayCard } from './plans.js';
 
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -36,15 +38,16 @@ export async function renderHome(root) {
     main = next
       ? [
         h('section', { class: 'hero' },
-          h('p', { class: 'muted' }, 'Als Nächstes dran'),
-          h('h2', {}, next.name),
+          h('div', { class: 'hero-head' },
+            h('div', {}, h('p', { class: 'muted' }, 'Als Nächstes dran'), h('h2', {}, next.name)),
+            bodyFigure(dayMuscles(next.items, exercises))),
           h('ul', { class: 'preview' }, next.items.map((item) => h('li', {},
             h('span', {}, exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung'),
             h('span', { class: 'muted' }, `${item.sets} × ${formatRange(item)}`)))),
           button('Training starten', start(next), 'primary big')),
         usable.days.length > 1 ? h('h2', {}, 'Oder etwas anderes') : '',
-        h('div', { class: 'list' }, usable.days.filter((d) => d !== next).map((day) =>
-          row(day.name, `${plural(day.items.length, 'Übung', 'Übungen')}`, start(day), { label: `${day.name} starten` }))),
+        h('div', { class: 'cards' }, usable.days.filter((d) => d !== next).map((day) =>
+          dayCard(day, exercises, start(day), `${day.name} starten`))),
       ]
       : emptyState('Dein Plan hat noch keine Übungen.', button('Plan bearbeiten', () => { location.hash = `#/plaene/${plan.id}`; }, 'primary'));
   }

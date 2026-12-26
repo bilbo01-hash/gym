@@ -1,7 +1,7 @@
 # Plan: Animationen und Muskeln
 
-**Stand 26.12.2026: Vom Besitzer bestätigt („Der Plan passt“). Gebaut ist noch nichts.**
-Die nächste Sitzung beginnt bei „Etappe 1“, sobald der Besitzer den Start gibt.
+**Stand 26.12.2026: Etappe 1 ist gebaut (Version 1.1.0) und am PC getestet. Es fehlt der iPhone-Test des Besitzers.**
+Die nächste Sitzung beginnt bei „Etappe 2“: Ergebnis des Besitzers festhalten, erst nach seinem OK weiter mit Etappe 3.
 Dieser Plan ersetzt frühere Überlegungen zu Übungsbildern.
 
 ## Ziel
@@ -89,7 +89,14 @@ Klappt das auf dem iPhone nicht sauber, bleiben die Originalfarben.
    veröffentlichen. Übungen ohne Medien zeigen solange den Platzhalter.
 2. **Der Besitzer testet auf dem iPhone**, auch im Flugmodus: Autostart, Schleife, Pause, Blaufärbung,
    Stromsparmodus, „Technik“, vorhandene Trainings noch da. **Dann auf sein OK warten.**
-3. **Die übrigen 46 Übungen** ergänzen und jede in der App einmal ansehen.
+   Prüfliste:
+   - Neue Version kommt an (Einstellungen zeigen 1.1.0), Trainings und Pläne sind noch da.
+   - Animation startet von selbst, läuft ohne Sprung, Pause und Abspielen gehen, Musik läuft weiter.
+   - Muskeln sind blau, die Figur ist grau, nichts flackert.
+   - Flugmodus, App ganz schließen und neu öffnen: Animationen laufen weiter.
+   - Stromsparmodus: Vorschaubild mit Abspielknopf, Antippen startet die Animation.
+   - Während der Pause sind Übungsname und Sätze noch zu sehen.
+3. **Die übrigen 46 Übungen** ergänzen (Einträge in `js/media.js`, Dateien in `media/`, Namen in `CLIPS` in `sw.js`) und jede in der App einmal ansehen.
 4. **Abschluss:** Export und Import prüfen, alte Trainings noch da, in Git sichern, `CLAUDE.md` aktualisieren.
 
 Neue Tests: Jede Katalog-ID hat genau eine Zuordnung, alle Mediendateien sind vorhanden und in der Offline-Liste,
@@ -192,5 +199,6 @@ Außer den drei letzten Zeilen oben (`schraegdruecken_maschine`, `seitheben_kabe
   Deutlich getrennt sind sie in der Körperfigur.
 - Einige RepDB-Texte klingen holprig oder enthalten Tippfehler („Curie die Gewichte“, „Entracke“): vorsichtig glätten,
   den Inhalt nicht verändern.
-- Noch nicht geprüft: ob die Schleifen ohne Sprung laufen, Autostart und Stromsparmodus auf dem iPhone,
+- Am PC geprüft: Die fünf Schleifen laufen ohne Sprung, der Mischmodus klappt am laufenden Video, Videos laufen offline.
+- Noch nicht geprüft: Autostart und Stromsparmodus auf dem iPhone,
   Mischmodus über laufendem Video in Safari, Range-Antworten aus dem Cache in Safari.

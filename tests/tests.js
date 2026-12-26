@@ -1,10 +1,14 @@
 // Läuft im Browser gegen eine eigene Testdatenbank. Echte Daten werden nie berührt.
 import * as backup from '../js/backup.js';
+import { bodyFigure, dayMuscles, drawnMuscles } from '../js/body.js';
 import { CATALOG, MUSCLES, samplePlan } from '../js/catalog.js';
 import * as db from '../js/db.js';
 import { formatDuration, parseDuration, parseNumber } from '../js/format.js';
+import { mediaFor, mediaIds } from '../js/media.js';
+import '../js/range.js';
 import * as store from '../js/store.js';
 import { secondsLeft } from '../js/timer.js';
+import { exerciseStage, showTechnique } from '../js/views/technique.js';
 
 const NAME = 'gym-app-test';
 const tests = [];
@@ -262,6 +266,69 @@ test('Offline-Liste enthält alle Programmdateien', async () => {
     for (const [, target] of source.matchAll(/from '(\.[^']+)'/g)) await visit(new URL(target, url));
   };
   await visit(new URL('../js/app.js', location.href));
+});
+
+// Liest eine Liste aus sw.js, z. B. FILES.
+const swList = async (name) => {
+  const text = await (await fetch('../sw.js')).text();
+  return [...new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`).exec(text)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+};
+
+test('Animationen gehören zu echten Übungen und sind vollständig', async () => {
+  const media = mediaIds().map((id) => [id, mediaFor(id)]);
+  for (const id of ['brustpresse', 'latzug', 'schulterdruecken_kh', 'rudern_kabel', 'curls_kh']) equal(mediaIds().includes(id), true, id);
+  for (const [id, m] of media) {
+    equal(CATALOG.some((e) => e.id === id), true, `${id} im Katalog`);
+    equal(m.steps.length > 1 && m.tips.length > 0, true, `${id}: Texte`);
+    for (const [file, type] of [[m.video, 'video/mp4'], [m.poster, 'image/webp']]) {
+      const response = await fetch(`../${file}`);
+      equal([response.ok, response.headers.get('Content-Type')], [true, type], file);
+    }
+  }
+  equal(new Set(media.map(([, m]) => m.video)).size, media.length, 'Animation doppelt vergeben');
+  equal(media.map(([, m]) => m.video).sort(), (await swList('CLIPS')).map((c) => `media/${c}.mp4`).sort(), 'Offline-Liste');
+  equal([mediaFor('kniebeuge-gibt-es-nicht'), mediaFor(undefined), mediaFor('toString')], [null, null, null].map(() => undefined));
+});
+
+test('Teilstücke von Videos stimmen', async () => {
+  const bytes = Uint8Array.from({ length: 100 }, (_, i) => i);
+  const ask = async (range) => {
+    const r = await self.rangeResponse(range, new Response(bytes, { headers: { 'Content-Type': 'video/mp4' } }));
+    const body = [...new Uint8Array(await r.arrayBuffer())];
+    return [r.status, r.headers.get('Content-Range'), body.length, body[0] ?? null, body.at(-1) ?? null];
+  };
+  equal(await ask('bytes=0-1'), [206, 'bytes 0-1/100', 2, 0, 1], 'Anfang');
+  equal(await ask('bytes=40-59'), [206, 'bytes 40-59/100', 20, 40, 59], 'Mitte');
+  equal(await ask('bytes=90-'), [206, 'bytes 90-99/100', 10, 90, 99], 'bis zum Ende');
+  equal(await ask('bytes=90-500'), [206, 'bytes 90-99/100', 10, 90, 99], 'über das Ende hinaus');
+  equal(await ask('bytes=-5'), [206, 'bytes 95-99/100', 5, 95, 99], 'die letzten fünf');
+  equal(await ask('bytes=-500'), [206, 'bytes 0-99/100', 100, 0, 99], 'mehr als vorhanden');
+  equal(await ask('bytes=100-'), [416, 'bytes */100', 0, null, null], 'hinter dem Ende');
+  for (const odd of ['bytes=-', 'bytes=9-3', 'zeilen=1-2']) equal((await ask(odd)).slice(0, 3), [200, null, 100], odd);
+});
+
+test('Körperfigur kennt alle Muskeln', () => {
+  equal([...drawnMuscles].sort(), Object.keys(MUSCLES).sort());
+  const figure = bodyFigure({ primary: ['lat'], secondary: ['bizeps'] });
+  equal([figure.querySelectorAll('.main').length, figure.querySelectorAll('.helper').length], [2, 2]);
+  bodyFigure(undefined); // unbekannte Übung
+});
+
+test('Muskeln eines Tages: Hauptmuskel geht vor Hilfsmuskel', () => {
+  const exercises = new Map(CATALOG.map((e) => [e.id, e]));
+  const items = ['brustpresse', 'trizepsdruecken', 'gibt-es-nicht'].map((exerciseId) => ({ exerciseId }));
+  equal(dayMuscles(items, exercises), { primary: ['brust', 'trizeps'], secondary: ['schulter_vorn'] });
+});
+
+test('Eigene Übung: Körperfigur statt Video, Name bleibt Text', async () => {
+  const own = { id: store.newId(), name: '<b>Meine</b>', primary: ['brust'], secondary: [] };
+  const stage = exerciseStage(own, own.name);
+  equal([stage.querySelectorAll('video').length, stage.querySelectorAll('svg.body-figure').length], [0, 1]);
+  const closed = showTechnique(own);
+  const dialog = document.querySelector('dialog[open]');
+  equal([dialog.querySelector('h2').textContent, dialog.querySelectorAll('video, b').length], ['<b>Meine</b>', 0]);
+  dialog.close();
+  await closed;
 });
 
 const list = document.getElementById('list');

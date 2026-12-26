@@ -1,3 +1,4 @@
+import { bodyFigure, dayMuscles } from '../body.js';
 import { formatDuration, formatTarget, parseDuration, parseNumber, plural } from '../format.js';
 import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan } from '../store.js';
 import { askText, button, confirmSheet, emptyState, h, header, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
@@ -7,6 +8,15 @@ const move = (list, from, to) => {
   if (to < 0 || to >= list.length) return;
   list.splice(to, 0, ...list.splice(from, 1));
 };
+
+// Karte eines Trainingstags mit Körperfigur. Wird auch auf der Startseite benutzt.
+export function dayCard(day, exercises, target, label) {
+  const names = day.items.map((i) => exercises.get(i.exerciseId)?.name ?? 'Unbekannte Übung').join(', ');
+  const card = row(day.name, [h('span', {}, plural(day.items.length, 'Übung', 'Übungen')), names && h('span', { class: 'card-names' }, names)],
+    target, { trailing: bodyFigure(dayMuscles(day.items, exercises)), label });
+  card.classList.add('card');
+  return card;
+}
 
 export async function renderPlans(root) {
   const plans = await listPlans();
@@ -24,7 +34,7 @@ export async function renderPlans(root) {
 }
 
 export async function renderPlan(root, planId) {
-  const plan = await getPlan(planId);
+  const [plan, exercises] = await Promise.all([getPlan(planId), exerciseMap()]);
   if (!plan) { location.replace('#/plaene'); return; }
   const redraw = () => renderPlan(root, planId);
   const rename = safely(async () => {
@@ -59,8 +69,7 @@ export async function renderPlan(root, planId) {
     !plan.active ? button('Diesen Plan verwenden', activate, 'primary') : '',
     h('h2', {}, 'Tage'),
     plan.days.length
-      ? h('div', { class: 'list' }, plan.days.map((day) =>
-        row(day.name, plural(day.items.length, 'Übung', 'Übungen'), `#/plaene/${plan.id}/${day.id}`)))
+      ? h('div', { class: 'cards' }, plan.days.map((day) => dayCard(day, exercises, `#/plaene/${plan.id}/${day.id}`)))
       : emptyState('Noch keine Tage.'),
     button('Tag hinzufügen', addDay),
     h('h2', {}, 'Geplante Einheiten pro Woche'),

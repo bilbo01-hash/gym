@@ -5,6 +5,7 @@ import {
 import { prepareSound, startTimer, stopTimer } from '../timer.js';
 import { button, confirmSheet, h, icon, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
 import { pickExercise } from './exercises.js';
+import { exerciseStage, exerciseThumb } from './technique.js';
 
 const whole = (text) => {
   const value = parseNumber(text);
@@ -158,11 +159,32 @@ export async function renderWorkout(root) {
         : button(`Weiter: ${items[following].name}`, goTo(following), 'primary big'),
       button('Weiteren Satz machen', () => { drafts.set(extraKey, true); redraw(); }, 'quiet')));
 
-  root.replaceChildren(
+  // ---- Vorschaubilder aller Übungen ----
+  const thumbs = h('nav', { class: 'thumbs', 'aria-label': 'Übungen dieses Trainings' }, items.map((i, n) => {
+    const active = n === index;
+    const done = isDone(i);
+    const status = done ? 'erledigt' : `${setsFor(i).length} von ${plural(i.sets, 'Satz', 'Sätzen')}`;
+    return h('button', {
+      type: 'button', class: `thumb-btn${active ? ' active' : ''}${done ? ' done' : ''}`,
+      'aria-label': `${i.name}, ${status}`, 'aria-current': active ? 'step' : null, onclick: active ? () => {} : goTo(n),
+    }, exerciseThumb(exercises.get(i.exerciseId)), done && h('span', { class: 'thumb-check' }, icon('check')));
+  }));
+
+  // Die Animation bleibt beim Neuzeichnen stehen, damit sie nach jedem Satz ruhig weiterläuft.
+  let stage = root.querySelector('.stage');
+  if (stage?.dataset.exercise !== item.exerciseId) {
+    stage = exerciseStage(exercise, item.name);
+    stage.dataset.exercise = item.exerciseId;
+    root.replaceChildren(stage);
+  }
+  for (const child of [...root.children]) if (child !== stage) child.remove();
+  stage.before(
     h('header', { class: 'top' },
       h('a', { class: 'icon-btn', href: '#/training', 'aria-label': 'Zurück, Training läuft weiter' }, icon('back')),
       h('div', { class: 'top-text' }, h('p', { class: 'muted' }, workout.dayName)),
-      button(`Übung ${index + 1} von ${items.length}`, overview, 'secondary small', { 'aria-label': `Übung ${index + 1} von ${items.length}, Übersicht öffnen` })),
+      button(`Übung ${index + 1} von ${items.length}`, overview, 'secondary small', { 'aria-label': `Übung ${index + 1} von ${items.length}, Übersicht öffnen` })));
+  stage.after(
+    thumbs,
     h('div', { class: 'exercise-head' },
       h('div', { class: 'top-text' },
         h('h1', {}, item.name),
@@ -186,6 +208,12 @@ export async function renderWorkout(root) {
       ? h('p', { class: 'muted hint' }, `Letztes Mal am ${formatDay(last[0].completedAt)}, ${plural(last.length, 'Satz', 'Sätze')}.`)
       : h('p', { class: 'muted hint' }, 'Diese Übung machst du zum ersten Mal. Ab dem nächsten Training siehst du hier deine Werte.'),
     !today.length ? button('Übung für heute tauschen', swap, 'quiet') : '');
+
+  // Aktives Vorschaubild in die Mitte rücken. Beim ersten Mal hängt die Seite erst danach im Dokument.
+  requestAnimationFrame(() => {
+    const active = thumbs.children[index];
+    thumbs.scrollLeft = active.offsetLeft - (thumbs.clientWidth - active.offsetWidth) / 2;
+  });
 
   return () => dock.replaceChildren();
 }

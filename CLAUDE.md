@@ -4,7 +4,8 @@ Trainings-App als PWA für das iPhone. Komplett auf Deutsch, offline, ohne Login
 Der Besitzer programmiert kaum: technische Entscheidungen selbst treffen und kurz auf Deutsch erklären.
 Dieses Repository ist öffentlich. Keine persönlichen Angaben und keine Trainingsdaten hineinschreiben.
 
-**Nächste Aufgabe: Animationen und Muskeln. Zuerst [PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md) lesen.**
+**Laufende Aufgabe: Animationen und Muskeln. Etappe 1 (fünf Übungen) ist gebaut, der Besitzer testet sie auf dem iPhone.
+Erst nach seinem OK die übrigen 46 Übungen einbauen. Zuerst [PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md) lesen.**
 
 ## Feste Regeln
 
@@ -19,10 +20,11 @@ Dieses Repository ist öffentlich. Keine persönlichen Angaben und keine Trainin
 5. Oberfläche: große Tasten (mindestens 44 px, wichtige 52 px und mehr), wichtige Aktionen unten, dunkel, wenig Tippen.
 6. Texte immer über `h()` einsetzen, nie Nutzertext als HTML.
 7. Jeden funktionierenden Stand in Git sichern.
+8. Dateien in `media/` nie unter gleichem Namen austauschen: Installierte Apps laden sie nur einmal. Neue Fassung, neuer Name.
 
 ## Veröffentlichen
 
-1. Neue Dateien in `FILES` in `sw.js` eintragen.
+1. Neue Dateien in `FILES` in `sw.js` eintragen, neue Animationen in `CLIPS`.
 2. Tests ausführen (siehe unten).
 3. Version in `version.js` erhöhen. Ohne neue Version bekommen installierte Apps kein Update.
 4. Committen und pushen. Veröffentlicht wird nur mit OK des Besitzers.
@@ -33,23 +35,25 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 
 - App starten: Konfiguration `gym-app` in `.claude/launch.json`, dann http://localhost:8123/
 - Logiktests: http://localhost:8123/tests/ (eigene Testdatenbank, echte Daten bleiben unberührt)
+- Ist Port 8123 belegt: `tools/server.ps1 -Port 8124` starten.
 - Offline und Updates: `powershell -ExecutionPolicy Bypass -File tools/offline-test.ps1`
 - Auf localhost ist der Service Worker aus, damit man immer den neuesten Code sieht. Mit `?sw=1` einschalten.
   Der eingebaute Browser der Claude-App ist dafür ungeeignet, dafür gibt es das Skript.
 
 ## Stand (26.12.2026)
 
-- Version 1.0.0 ist fertig, auf dem PC getestet und veröffentlicht: Pläne, Training mit einzeln gespeicherten Sätzen,
+- Version 1.0.0 war die erste veröffentlichte Version: Pläne, Training mit einzeln gespeicherten Sätzen,
   Pausentimer, Verlauf, 51 Übungen und eigene, Export und Import, Offline-Betrieb, Updates.
 - Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
 - Repository: https://github.com/bilbo01-hash/gym
 - Vom Besitzer auf dem iPhone ausprobiert: Installation und Offline-Start bestätigt, sonst fiel nichts auf.
-- **Animationen:** Plan vom Besitzer bestätigt, Lizenzen und alle 51 Zuordnungen gegen die Quellen geprüft, Blaufärbung am PC getestet.
-  Am Code ist dafür noch nichts geändert. Gebaut wird erst, wenn der Besitzer den Start gibt.
+- **Version 1.1.0 (Testversion):** Animationen, „Technik“ und Vorschaubilder für die fünf Übungen von Oberkörper A,
+  Körperfigur für alle Übungen und Trainingstage. Am PC getestet, auch offline und als Update von 1.0.0 mitten im Training.
+  Auf dem iPhone noch nicht geprüft.
 
 ## Offene Punkte
 
-- Animationen Etappe 1: fünf Übungen (Oberkörper A), dann iPhone-Test des Besitzers und sein OK, dann der Rest.
+- Animationen: iPhone-Test des Besitzers und sein OK (Prüfliste in `PLAN-ANIMATIONEN.md`), dann die übrigen 46 Übungen.
   Unsichere Zuordnungen und technische Fragen dazu stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
   und bei Stummschaltung, Export über „Teilen“ und Import. Bei Meldungen dazu zuerst dort suchen.
@@ -72,9 +76,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Anleitungen | Deutsche Texte von RepDB, Link in den Einstellungen ist Pflicht | Lizenz verlangt es; nicht als Datensatz weitergeben |
 | Zuordnung | Im Code über feste Übungs-IDs, nicht in der Datenbank | Keine Migration, Nutzerdaten bleiben unberührt |
 | Blaue Muskeln | CSS-Mischmodus `hue`, sonst Originalfarben | `hue-rotate` färbt auch die graue Figur |
+| Pause im Training | Animation wird während der Pause flacher | Name und Sätze bleiben neben der Zeitanzeige sichtbar |
 | Muskelangaben | Es gilt unser Katalog, nicht die Einfärbung der Animation | Funktioniert auch bei eigenen Übungen |
-
-Die letzten fünf Zeilen sind beschlossen, aber noch nicht gebaut.
 
 ## Projektaufbau
 
@@ -83,13 +86,16 @@ Die letzten fünf Zeilen sind beschlossen, aber noch nicht gebaut.
 - `js/db.js` Datenbank, Migrationen, automatische Sicherungen
 - `js/store.js` Fachlogik (Pläne, Trainings, Sätze, Vorschläge)
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
+- `js/media.js` Übungs-ID → Animation, Anleitung, Tipps; `media/` Videos und Vorschaubilder
+- `js/body.js` eigene Körperfigur (SVG) mit Haupt- und Hilfsmuskeln
+- `js/range.js` Teilstücke von Videos für Safari, wird nur von `sw.js` geladen
 - `js/backup.js` Export, Import, Prüfung der Dateien
 - `js/timer.js` Pausentimer, Display anlassen, Ton
-- `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version, Dateien aus der Liste `FILES`)
+- `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation und Fenster „Technik“)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung und Symbole, `icons/` App-Symbole
-- `PLAN-ANIMATIONEN.md` Plan und Zuordnungsliste für die nächste Aufgabe
+- `PLAN-ANIMATIONEN.md` Plan, Prüfliste und Zuordnungsliste für die laufende Aufgabe
 
 ## Datenmodell (Version 1)
 

@@ -2,6 +2,7 @@ import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
 import { formatNumber } from '../format.js';
 import { getExercise, listExercises, saveExercise } from '../store.js';
 import { button, chips, confirmSheet, emptyState, h, header, openSheet, row, safely, stepper, toast } from '../ui.js';
+import { showTechnique } from './technique.js';
 
 const ALL = 'Alle';
 const HIDDEN = 'Ausgeblendet';
@@ -113,6 +114,7 @@ export async function renderExercise(root, id) {
   });
   root.replaceChildren(
     header(isNew ? 'Eigene Übung' : exercise.name, { back: '#/uebungen' }),
+    exercise ? button('Technik ansehen', () => showTechnique(exercise)) : '',
     h('div', { class: 'form' },
       exerciseForm(exercise, () => { toast('Gespeichert'); location.hash = '#/uebungen'; }),
       exercise && button(exercise.archived ? 'Wieder einblenden' : 'Übung ausblenden', toggleHidden, 'quiet')));

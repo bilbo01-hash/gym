@@ -2,7 +2,8 @@
 param([int]$Port = 8123)
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8';
-  '.json'='application/json; charset=utf-8'; '.webmanifest'='application/manifest+json; charset=utf-8'; '.png'='image/png'; '.svg'='image/svg+xml' }
+  '.json'='application/json; charset=utf-8'; '.webmanifest'='application/manifest+json; charset=utf-8'; '.png'='image/png'; '.svg'='image/svg+xml';
+  '.webp'='image/webp'; '.mp4'='video/mp4' }
 $listener = New-Object Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
 $listener.Start()
@@ -20,6 +21,17 @@ while ($listener.IsListening) {
       $type = $types[[IO.Path]::GetExtension($file).ToLower()]
       if (-not $type) { $type = 'application/octet-stream' }
       $res.ContentType = $type
+      # Videos werden in Teilstuecken angefragt.
+      $res.Headers.Add('Accept-Ranges', 'bytes')
+      if ($ctx.Request.Headers['Range'] -match '^bytes=(\d+)-(\d*)$' -and [long]$Matches[1] -lt $bytes.Length) {
+        $from = [long]$Matches[1]; $last = $bytes.Length - 1
+        $to = if ($Matches[2]) { [Math]::Min([long]$Matches[2], $last) } else { $last }
+        $res.StatusCode = 206
+        $res.Headers.Add('Content-Range', "bytes $from-$to/$($bytes.Length)")
+        $part = New-Object byte[] ($to - $from + 1)
+        [Array]::Copy($bytes, $from, $part, 0, $part.Length)
+        $bytes = $part
+      }
     } else {
       $res.StatusCode = 404
       $bytes = [Text.Encoding]::UTF8.GetBytes('Nicht gefunden')
