@@ -14,6 +14,8 @@ import { renderExerciseProgress, renderProgress } from './views/progress.js';
 import { renderSettings } from './views/settings.js';
 import { renderWorkout } from './views/workout.js';
 
+document.documentElement.classList.toggle('installed', navigator.standalone === true); // gibt es nur auf iPhone und iPad
+
 const view = document.getElementById('view');
 const tabs = document.getElementById('tabs');
 const timerBar = document.getElementById('timer');

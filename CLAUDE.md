@@ -40,6 +40,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Logiktests: http://localhost:8123/tests/ (eigene Testdatenbank, echte Daten bleiben unberührt)
 - Ist Port 8123 belegt: `tools/server.ps1 -Port 8124` starten.
 - Offline und Updates: `powershell -ExecutionPolicy Bypass -File tools/offline-test.ps1`
+- iPhone-Abstände, Tastatur und Safari nachgestellt: `powershell -ExecutionPolicy Bypass -File tools/iphone-test.ps1` (mit `-Bilder Ordner` auch Bildschirmfotos).
 - Auf localhost ist der Service Worker aus, damit man immer den neuesten Code sieht. Mit `?sw=1` einschalten.
   Der eingebaute Browser der Claude-App ist dafür ungeeignet, dafür gibt es das Skript.
 
@@ -69,12 +70,15 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.7.0:** Steigerungs-Helfer, Fortschrittskurve, Rekorde, Zusammenfassung nach dem Training, eigene Halteübungen und
   unterstützte Übungen. Am PC getestet (iPhone-Größe, offline, Update von 1.6.0 mitten im Training, Export und Import).
   Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
+- **Version 1.7.1:** Leerer Streifen unter der Menüleiste und verblasste Überschrift auf dem iPhone behoben, siehe „iPhone-Bildschirm“.
+  Am PC mit nachgestellten Abständen geprüft. Veröffentlicht am 26.12.2026, die Wirkung auf dem iPhone ist noch nicht bestätigt.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
 - iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
 - iPhone-Test der Streak (1.6.0) steht aus, vor allem: Monate im Jahreskalender treffen, Datumsfelder der Pause.
+- Bestätigung von 1.7.1 auf dem iPhone steht aus: Sitzt die Leiste ganz unten, auch nach App-Wechsel und Tastatur? Ist die Überschrift klar?
 - iPhone-Test von 1.7.0 steht aus, vor allem: Frage und Pausentimer zusammen auf dem Bildschirm, seitliches Schieben der Kurve.
 - Ein komplett vergessenes Training lässt sich nicht nachträglich anlegen. Der Tag zählt dann als ausgefallen.
 
@@ -143,7 +147,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
 - `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
-- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
+- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, iPhone-Abstände, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
 ## Datenmodell (Version 1)
@@ -195,6 +199,20 @@ Teil B („Plan erstellen“) ist gebaut, erreichbar über den Tab „Pläne“:
 - Vollständige Woche ohne Pause = Fortschritt, 2 Wochen = 1 Joker, höchstens 5. Der Joker kommt sofort mit dem letzten nötigen Training.
 - Neue Trainingstage gelten ab dem nächsten Montag, am Tag der Einrichtung lassen sie sich noch berichtigen.
 - Gerechnet wird mit Datumstexten in UTC-Tagen, nie mit Stunden. Eine Änderung dieser Regeln ändert auch die Vergangenheit.
+
+## iPhone-Bildschirm
+
+Gilt nur, wenn die App vom Home-Bildschirm gestartet wurde (Klasse `installed` an `html`, gesetzt in `js/app.js` über `navigator.standalone`).
+- **Streifen unten, Ursache:** Mit `black-translucent` und `viewport-fit=cover` startet iOS die App mit einer Fläche, der genau die Statusleiste fehlt
+  (793 statt 852 Punkte). `100%`, `100dvh`, `innerHeight` und `bottom: 0` sind dann alle zu kurz, `100lvh` stimmt. Der untere Abstand wurde nicht doppelt gerechnet.
+  WebKit-Fehler 254868, 301108, 313800. Messungen: github.com/LivingSparks10/ios-pwa-status-bar-gap (iOS 18.2), frappe/frappe-ui Nr. 1289 (iOS 26.2, Simulator).
+- **Lösung:** iOS vergrößert die Fläche selbst, sobald die Seite so hoch ist wie der Bildschirm. Deshalb ist nur `html` so hoch (`100lvh`, begrenzt auf
+  `100dvh` plus Statusleiste). `body` bleibt bei `100dvh` und wächst mit.
+- **Nicht tun:** Leiste oder `body` selbst auf `100lvh` oder `screen.height` setzen. Unterhalb der kurzen Fläche zeichnet iOS nichts, die Leiste wäre abgeschnitten.
+- **Verblasste Überschrift, Ursache:** Seit iOS 26.1 legt iOS bei `black-translucent` selbst einen Verlauf über den oberen Rand. Die Seite kann ihn nicht abschalten.
+  Im Screenshot des Besitzers reichte er bis etwa 92 Punkte, die Schrift begann bei 84.
+- **Lösung:** `--top` ist in der installierten App das 1,35-Fache der Statusleiste. Kopfzeilen, Fenster und Meldungen beginnen dadurch unter dem Verlauf.
+- `apple-mobile-web-app-status-bar-style` nicht ändern: iOS liest es nur beim Hinzufügen zum Home-Bildschirm. Das hieße löschen und neu installieren, und dabei gehen die Daten verloren.
 
 ## Fortschritt
 

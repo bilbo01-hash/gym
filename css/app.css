@@ -38,6 +38,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Vom Home-Bildschirm gestartet (iPhone, Klasse kommt aus app.js). Hintergründe stehen in CLAUDE.md unter „iPhone-Bildschirm“.
+   Unten: iOS gibt der App beim Start eine um die Statusleiste zu kurze Fläche und vergrößert sie erst, wenn die Seite selbst
+   bildschirmhoch ist. Deshalb wird nur html höher. body folgt weiter der echten Fläche, so ist die Leiste nie abgeschnitten.
+   Oben: iOS zeichnet einen Verlauf über den Rand, der etwa ein Drittel der Statusleiste weiter reicht als sie selbst. */
+.installed { --top: calc(env(safe-area-inset-top, 0px) * 1.35); height: min(100lvh, 100dvh + env(safe-area-inset-top, 0px)); overscroll-behavior: none; }
+.installed, .installed body { overflow: visible; }
+
 h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
 h1 { font-size: 26px; line-height: 1.2; font-weight: 650; overflow-wrap: anywhere; }
 h2 { font-size: 19px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
