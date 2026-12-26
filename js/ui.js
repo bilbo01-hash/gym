@@ -182,7 +182,7 @@ export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999,
       type: 'button', class: 'step', 'aria-label': `${label} ${text}`,
       onpointerdown: () => {
         held = false;
-        delay = setTimeout(() => { held = true; repeat = setInterval(() => bump(direction), 110); }, 450);
+        delay = setTimeout(() => { held = true; repeat = setInterval(() => (input.isConnected ? bump(direction) : release()), 110); }, 450);
       },
       onpointerup: release, onpointercancel: release, onpointerleave: release,
       oncontextmenu: (event) => event.preventDefault(),
@@ -191,11 +191,13 @@ export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999,
   };
 
   show();
-  return h('div', { class: 'stepper' },
+  const element = h('div', { class: 'stepper' },
     key('minus', 'verringern', -1),
     h('label', { class: 'step-value' }, h('span', { class: 'step-number' }, input, unit && h('span', { class: 'unit' }, unit)),
       h('span', { class: 'step-label' }, label)),
     key('plus', 'erhöhen', 1));
+  element.show = (next) => { current = next; show(); }; // Wert von außen setzen, ohne onchange
+  return element;
 }
 
 export function chips(options, selected, onselect) {

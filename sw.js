@@ -20,7 +20,9 @@ self.addEventListener('install', (event) => {
     const loaded = await Promise.all(FILES.map(async (file) => {
       const response = await fetch(`${file}?v=${self.APP_VERSION}`, { cache: 'reload' });
       if (!response.ok) throw new Error(`${file}: ${response.status}`);
-      return [file, response];
+      // Inhalt sofort ganz lesen: offene Antworten halten Verbindungen fest und blockieren die übrigen.
+      const body = await response.blob();
+      return [file, new Response(body, { headers: { 'Content-Type': response.headers.get('Content-Type') } })];
     }));
     await Promise.all(loaded.map(([file, response]) => cache.put(file, response)));
   })());

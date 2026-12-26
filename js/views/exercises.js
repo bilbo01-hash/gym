@@ -20,7 +20,9 @@ function exerciseBrowser(exercises, { state, onpick, showHidden = false, footer 
     const options = [ALL, ...GROUPS];
     if (showHidden && exercises.some((e) => e.archived)) options.push(HIDDEN);
     if (!options.includes(state.filter)) state.filter = ALL;
+    const scrolled = filters.firstChild?.scrollLeft ?? 0;
     filters.replaceChildren(chips(options.map((o) => [o, o]), state.filter, (value) => { state.filter = value; draw(); }));
+    filters.firstChild.scrollLeft = scrolled; // Filterleiste springt beim Tippen nicht zurück
     const words = state.search.trim().toLocaleLowerCase('de').split(/\s+/);
     const hits = exercises.filter((e) =>
       (state.filter === HIDDEN ? e.archived : !e.archived)

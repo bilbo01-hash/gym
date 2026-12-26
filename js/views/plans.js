@@ -125,16 +125,15 @@ export async function renderDay(root, planId, dayId) {
     const save = (change) => safeSave(plan, change);
     const name = () => exercises.get(item.exerciseId)?.name ?? 'Übung';
     const action = await openSheet(name(), (close) => {
-      const range = h('div', { class: 'stack' });
-      const drawRange = () => range.replaceChildren(
-        stepper({ label: 'Wiederholungen von', value: item.repMin, min: 1, max: 100, mode: 'numeric', parse: whole,
-          onchange: save((v) => { item.repMin = v; if (item.repMax < v) { item.repMax = v; drawRange(); } }) }),
-        stepper({ label: 'Wiederholungen bis', value: item.repMax, min: 1, max: 100, mode: 'numeric', parse: whole,
-          onchange: save((v) => { item.repMax = v; if (item.repMin > v) { item.repMin = v; drawRange(); } }) }));
-      drawRange();
+      // "von" und "bis" schieben sich gegenseitig mit, damit der Bereich immer stimmt.
+      const from = stepper({ label: 'Wiederholungen von', value: item.repMin, min: 1, max: 100, mode: 'numeric', parse: whole,
+        onchange: save((v) => { item.repMin = v; if (item.repMax < v) to.show(item.repMax = v); }) });
+      const to = stepper({ label: 'Wiederholungen bis', value: item.repMax, min: 1, max: 100, mode: 'numeric', parse: whole,
+        onchange: save((v) => { item.repMax = v; if (item.repMin > v) from.show(item.repMin = v); }) });
       return [
         stepper({ label: 'Sätze', value: item.sets, min: 1, max: 20, mode: 'numeric', parse: whole, onchange: save((v) => { item.sets = v; }) }),
-        range,
+        from,
+        to,
         stepper({ label: 'Pause', unit: 'min', value: item.restSec, step: 15, min: 0, max: 900, format: formatDuration, parse: parseDuration,
           onchange: save((v) => { item.restSec = v; }) }),
         h('div', { class: 'stack' },

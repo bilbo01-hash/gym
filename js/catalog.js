@@ -107,7 +107,7 @@ const item = (id, exerciseId, restSec) => ({ id, exerciseId, sets: 4, repMin: 6,
 
 export const samplePlan = () => ({
   id: 'beispielplan',
-  name: '3 Tage: Oberkörper und Beine',
+  name: '3-Tage-Plan',
   active: true,
   sessionsPerWeek: 3,
   days: [

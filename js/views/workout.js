@@ -183,7 +183,7 @@ export async function renderWorkout(root) {
         h('span', { class: 'muted' }, last[n] ? `letztes Mal ${formatSet(last[n], exercise)}` : 'offen'));
     })),
     last.length
-      ? h('p', { class: 'muted hint' }, `Letztes Mal am ${formatDay(last[0].completedAt)}: ${last.map((s) => formatSet(s, exercise)).join(', ')}`)
+      ? h('p', { class: 'muted hint' }, `Letztes Mal am ${formatDay(last[0].completedAt)}, ${plural(last.length, 'Satz', 'Sätze')}.`)
       : h('p', { class: 'muted hint' }, 'Diese Übung machst du zum ersten Mal. Ab dem nächsten Training siehst du hier deine Werte.'),
     !today.length ? button('Übung für heute tauschen', swap, 'quiet') : '');
 

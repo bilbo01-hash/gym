@@ -67,8 +67,8 @@ async function navigate() {
 const timeText = h('span', { class: 'timer-time' });
 const timeLabel = h('span', { class: 'muted' });
 const timerButtons = h('div', { class: 'timer-buttons' },
-  button('+30 s', () => extendTimer(30)),
-  button('Beenden', stopTimer));
+  button('+30 s', () => extendTimer(30), 'secondary', { 'aria-label': 'Pause um 30 Sekunden verlängern' }),
+  button('Beenden', stopTimer, 'secondary', { 'aria-label': 'Pause beenden' }));
 const progress = h('div', { class: 'timer-progress' });
 timerBar.append(progress, h('div', { class: 'timer-text' }, timeLabel, timeText), timerButtons);
 
