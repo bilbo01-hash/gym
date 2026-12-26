@@ -44,7 +44,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
 - Repository: https://github.com/bilbo01-hash/gym
 - Vom Besitzer auf dem iPhone ausprobiert: Installation und Offline-Start bestätigt, sonst fiel nichts auf.
-- **Animationen:** Plan und Zuordnung sind vom Besitzer bestätigt, Lizenzen geprüft, Blaufärbung am PC getestet.
+- **Animationen:** Plan vom Besitzer bestätigt, Lizenzen und alle 51 Zuordnungen gegen die Quellen geprüft, Blaufärbung am PC getestet.
   Am Code ist dafür noch nichts geändert. Gebaut wird erst, wenn der Besitzer den Start gibt.
 
 ## Offene Punkte

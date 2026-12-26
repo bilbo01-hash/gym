@@ -39,7 +39,7 @@ Dateien aus genau diesem Stand laden: `https://raw.githubusercontent.com/<Projek
 
 - **Animation:** `out/<id>-540.mp4`, **Vorschaubild:** `out/<id>.webp`, **Katalog mit Muskeln:** `catalog.json`
 - **Texte:** `exercises.json`, Felder `instructions_de` und `tips_de` (alle 708 Einträge haben beides).
-  Bilder für den Notfall: `images/flat/<id>-start.webp` und `-peak.webp`
+  Bilder für den Notfall: `images/flat/<id>-start.webp` und `-peak.webp` (nur 523 der 708 Einträge haben beide)
 
 Pflichten bei RepDB:
 - Sichtbarer Link „Exercise data by RepDB (repdb.co)“ zu https://repdb.co in den Einstellungen.
@@ -63,7 +63,7 @@ Laut Animationsprojekt hat noch kein Trainer und keine medizinische Fachperson d
   reduzieren“ an, bleibt das Vorschaubild mit Abspielknopf stehen.
 - **Offline:** Videos und Vorschaubilder in einen eigenen Ordner und einen eigenen Cache, der App-Updates übersteht.
   Bereits geladene Dateien nicht bei jedem Update neu laden. Der Service Worker beantwortet Range-Anfragen aus dem
-  Cache mit Status 206 und `Content-Range`. Alle 51 Übungen zusammen: rund 3,7 MB (102 Dateien).
+  Cache mit Status 206 und `Content-Range`. Alle 51 Übungen zusammen: rund 3,8 MB (102 Dateien, nachgemessen).
 - **CSP** in `index.html` erlaubt Videos von der eigenen Adresse schon (`default-src 'self'`).
 - **Testserver** `tools/server.ps1` braucht noch die Dateitypen `.mp4` und `.webp` sowie Range-Unterstützung.
 
@@ -89,7 +89,7 @@ Klappt das auf dem iPhone nicht sauber, bleiben die Originalfarben.
    veröffentlichen. Übungen ohne Medien zeigen solange den Platzhalter.
 2. **Der Besitzer testet auf dem iPhone**, auch im Flugmodus: Autostart, Schleife, Pause, Blaufärbung,
    Stromsparmodus, „Technik“, vorhandene Trainings noch da. **Dann auf sein OK warten.**
-3. **Die übrigen 46 Übungen** ergänzen und jede Bewegung einmal ansehen.
+3. **Die übrigen 46 Übungen** ergänzen und jede in der App einmal ansehen.
 4. **Abschluss:** Export und Import prüfen, alte Trainings noch da, in Git sichern, `CLAUDE.md` aktualisieren.
 
 Neue Tests: Jede Katalog-ID hat genau eine Zuordnung, alle Mediendateien sind vorhanden und in der Offline-Liste,
@@ -97,8 +97,12 @@ Range-Antworten stimmen (Anfang, Mitte, Ende, ungültiger Bereich), Medien über
 
 ## Zuordnungsliste (51 Übungen)
 
-„Sicher“ heißt: Gerät und Haltung passen auf dem Vorschaubild, und der deutsche Text ist gelesen.
-Die Bewegungen selbst sind noch nicht angesehen.
+**Geprüft am 26.12.2026 gegen frisch geladene Quellen (Commits oben):** Alle 51 Übungen der App stehen genau einmal in
+der Liste. Jede Animations-ID gibt es in `catalog.json`, jede RepDB-ID in `exercises.json`. Alle 51 Videos wurden an
+vier Zeitpunkten angesehen: Gerät, Haltung und Bewegungsrichtung passen zur Übung.
+
+„Sicher“ heißt: Animation und Übung stimmen eindeutig überein. „Unsicher“ heißt: Die Variante ist nicht eindeutig,
+oder der Text passt nicht ohne Weiteres.
 
 | Übungs-ID | Meine Übung | Animation (free-exercise-3d) | Deutscher Text (RepDB) | Status |
 |---|---|---|---|---|
@@ -160,20 +164,28 @@ Der Besitzer hat dazu keine Änderung gewünscht, deshalb gelten die Vorschläge
 
 | Übungs-ID | Warum unsicher | Vorschlag | Andere Möglichkeit |
 |---|---|---|---|
-| `latzug_eng` | V-Griff oder enge gerade Stange? | V-Griff | `close-grip-lat-pulldown` (Animation: gerade Stange, eng) |
+| `latzug_eng` | V-Griff oder enge gerade Stange? | V-Griff | `close-grip-lat-pulldown`: Animation mit gerader Stange im engen Griff. Der gleichnamige RepDB-Text beschreibt aber zueinander zeigende Handflächen und müsste angepasst werden |
 | `beinbeuger` | Liegend oder sitzend? | liegend | `seated-leg-curl` (Animation und Text) |
-| `beinheben` | Hängend, liegend oder im Stütz? | hängend | `lying-leg-raise` (Animation und Text), `captains-chair-leg-raise` (nur Animation) |
-| `schulterdruecken_langhantel` | Sitzend oder stehend? | sitzend | `standing-military-press` (nur Animation, kein passender Text gefunden) |
-| `french_press` | Liegend; manche meinen damit über Kopf | liegend, gerade Stange | `ez-bar-skull-crusher` (Animation mit SZ-Stange) |
+| `beinheben` | Hängend, liegend oder im Stütz? | hängend | `lying-leg-raise` oder `captains-chair-leg-raise` (jeweils Animation und Text) |
+| `schulterdruecken_langhantel` | Sitzend oder stehend? | sitzend | Animation `standing-military-press`, Text `ohp` |
+| `french_press` | Liegend; manche meinen damit über Kopf | liegend, gerade Stange | Mit SZ-Stange: Animation `ez-bar-skull-crusher`, Text `ez-bar-lying-tricep-extension` |
 | `schraegdruecken_maschine` | Kein passender RepDB-Text | Text selbst schreiben | – |
 | `seitheben_kabel` | Animation beidarmig, Text einarmig | Text an die Animation anpassen | – |
 | `trizeps_ueberkopf` | Animation: Kabel etwa brusthoch, Text: unterer Kabelzug | Text an die Animation anpassen | – |
 
+### Texte, die beim Einbau angepasst werden
+
+Außer den drei letzten Zeilen oben (`schraegdruecken_maschine`, `seitheben_kabel`, `trizeps_ueberkopf`):
+
+- `crunch_maschine`: Der Text nennt ein Brustpolster. In der Animation gibt es keins, dort werden Griffe über den
+  Schultern gehalten und die Füße hinter Rollen gehakt.
+- `schulterdruecken_kh`: Der Text sagt „Sitze oder stehe“, die Animation zeigt nur die sitzende Ausführung.
+
 ## Offene Punkte
 
-- `abduktoren`: Die Animation färbt laut `catalog.json` nur das Gesäß, auf dem Vorschaubild ist die Färbung eher
-  innen zu sehen. Unser Katalog nennt die Außenseite der Hüfte als Hauptmuskel. Im Video prüfen, vor allem die
-  Verwechslung mit `adduktoren` ausschließen.
+- `abduktoren`: Im Video geprüft, die Beine gehen gegen den Widerstand auseinander, also keine Verwechslung mit
+  `adduktoren`. Die Animation färbt aber nur das Gesäß, sichtbar zwischen den Beinen. Unser Katalog nennt die Außenseite
+  der Hüfte als Hauptmuskel. In „Technik“ gilt der Katalog.
 - Kleinere Unterschiede zwischen Katalog und eingefärbten Muskeln gibt es öfter, z. B. beim Schulterdrücken
   (seitliche Schulter dort Hauptmuskel) und bei Dips (Trizeps dort Hilfsmuskel). Es gilt unser Katalog.
 - Nach der Blaufärbung unterscheiden sich Haupt- und Hilfsmuskeln in der Animation nur noch über die Helligkeit.
