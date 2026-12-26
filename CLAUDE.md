@@ -80,7 +80,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.10.0:** Neues Design, Schritt 3 von 3: Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen. Am PC getestet
   (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.11.0:** Pläne löschen per Wischen von rechts nach links, mit Rückfrage. Am PC mit nachgestellter Berührung getestet,
-  auch offline und als Update von 1.10.0 mitten im Training. Noch nicht veröffentlicht.
+  auch offline und als Update von 1.10.0 mitten im Training. Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
