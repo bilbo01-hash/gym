@@ -5,7 +5,7 @@ Alle Trainingsdaten bleiben auf dem eigenen Gerät.
 
 ## Installieren
 
-1. Link in Safari öffnen.
+1. https://bilbo01-hash.github.io/gym/ in Safari öffnen.
 2. „Teilen“ antippen, dann „Zum Home-Bildschirm“.
 3. Die App nur noch über das Symbol öffnen.
 

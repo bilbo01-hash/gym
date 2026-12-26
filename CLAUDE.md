@@ -78,6 +78,8 @@ regelbasierte Planbewertung (Sätze pro Muskel und Woche, Hinweis zur Gewichtsst
 
 ## Stand
 
-- 26.12.2026: Version 1.0.0 fertig gebaut und auf dem PC getestet. Noch nicht veröffentlicht.
+- 26.12.2026: Version 1.0.0 fertig gebaut, auf dem PC getestet und veröffentlicht.
+- Adresse der App: https://bilbo01-hash.github.io/gym/ (nie ändern, daran hängen die Daten)
+- Repository: https://github.com/bilbo01-hash/gym
 - Auf dem iPhone noch zu prüfen: Installation, Display bleibt an, Ton (mit Musik und Stummschalter),
   Restzeit nach dem Sperren, Export über „Teilen“, Import, Eingabe mit Tastatur.
