@@ -61,7 +61,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.3.1:** Vorschaubilder auch im Verlauf und in der Übersicht „Übung 1 von 5“. Startseite, Tageskarten und
   die Taste „Weiter“ bleiben bewusst ohne Übungsbilder.
 - **Version 1.4.0:** Coach Teil A, „Plan prüfen“: Sätze pro Muskel, Dauer, Hinweise mit Vorschlägen, Übernehmen, Ignorieren,
-  Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Noch nicht veröffentlicht, vom Besitzer noch nicht ausprobiert.
+  Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 
 ## Offene Punkte
 
