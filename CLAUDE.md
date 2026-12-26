@@ -78,7 +78,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.9.0:** Neues Design, Schritt 2 von 3: Pläne mit Tageskacheln, neue Ansicht eines Trainingstags mit kleinen Kurven und „Training starten“,
   Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.10.0:** Neues Design, Schritt 3 von 3: Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen. Am PC getestet
-  (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Noch nicht veröffentlicht.
+  (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
