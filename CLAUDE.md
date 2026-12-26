@@ -76,7 +76,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.8.0:** Neues schwarz-blaues Design, Schritt 1 von 3: zentrale Werte, Schrift, Bausteine, Menüleiste, neue Animationen, Startseite,
   Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.9.0:** Neues Design, Schritt 2 von 3: Pläne mit Tageskacheln, neue Ansicht eines Trainingstags mit kleinen Kurven und „Training starten“,
-  Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Noch nicht veröffentlicht.
+  Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Neues Design (in Arbeit)
 
