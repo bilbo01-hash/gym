@@ -65,7 +65,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.5.0:** Coach Teil B, „Plan erstellen“, dazu Favoriten (Stern) und Wünsche zu Tagen und Geräten. Am PC getestet
   (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 - **Version 1.6.0:** Streak mit Jokern, Jahreskalender, feste Trainingstage und Pausen. Am PC getestet (iPhone-Größe, offline,
-  Update von 1.5.0 mitten im Training, Export und Import). Noch nicht veröffentlicht, auf dem iPhone noch nicht geprüft.
+  Update von 1.5.0 mitten im Training, Export und Import). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 
 ## Offene Punkte
 
