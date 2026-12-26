@@ -63,12 +63,12 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.4.0:** Coach Teil A, „Plan prüfen“: Sätze pro Muskel, Dauer, Hinweise mit Vorschlägen, Übernehmen, Ignorieren,
   Rückgängig, freiwillige Wochentage. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 - **Version 1.5.0:** Coach Teil B, „Plan erstellen“, dazu Favoriten (Stern) und Wünsche zu Tagen und Geräten. Am PC getestet
-  (iPhone-Größe, offline). Noch nicht veröffentlicht: Das OK des Besitzers fehlt.
+  (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
-- 1.5.0 veröffentlichen, sobald der Besitzer zustimmt. Danach iPhone-Test von „Plan prüfen“ und „Plan erstellen“.
+- iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
 - Auf dem iPhone nicht einzeln bestätigt: Display bleibt in der Pause an, Restzeit nach dem Sperren, Ton neben Musik
