@@ -4,6 +4,7 @@ import { forgetPlan, getIgnored, getWishes } from '../coach-store.js';
 import { formatDuration, formatRange, formatTarget, isHold, parseDuration, parseNumber, plural } from '../format.js';
 import { loadSessions } from '../progress-store.js';
 import { activatePlan, activeWorkout, createPlan, deletePlan, exerciseMap, getPlan, listPlans, localDate, newId, newItem, savePlan, startWorkout, swapItem } from '../store.js';
+import { swipeToDelete } from '../swipe.js';
 import { askText, button, card, confirmSheet, emptyState, h, header, icon, iconButton, openSheet, row, safely, stepper, toast, topBar } from '../ui.js';
 import { pickExercise } from './exercises.js';
 import { openProgress, sparkline } from './progress.js';
@@ -49,6 +50,16 @@ async function checkRow(plan, exercises) {
     h('span', { class: count ? 'check-count open' : 'check-count' }, count ? plural(count, 'Hinweis', 'Hinweise') : 'Keine Hinweise', icon('next')));
 }
 
+// Fragt nach und löscht. Liefert true, wenn der Plan weg ist.
+async function erasePlan(plan) {
+  const ok = await confirmSheet('Plan löschen?',
+    `„${plan.name}“ wird endgültig gelöscht.${plan.active ? ' Danach ist kein Plan aktiv.' : ''} Deine bisherigen Trainings bleiben im Verlauf.`, 'Plan löschen', true);
+  if (!ok) return false;
+  await deletePlan(plan.id);
+  await forgetPlan(plan.id);
+  return true;
+}
+
 export async function renderPlans(root) {
   await queue;
   const [plans, exercises] = await Promise.all([listPlans(), exerciseMap()]);
@@ -57,14 +68,15 @@ export async function renderPlans(root) {
     if (name) location.hash = `#/plaene/${(await createPlan(name)).id}`;
   });
   const active = plans.find((p) => p.active);
+  const swipe = (plan, content) => swipeToDelete(content, `${plan.name} löschen`, () => erasePlan(plan), () => renderPlans(root));
   root.replaceChildren(
     header('Pläne'),
-    active ? card('',
+    active ? swipe(active, card('',
       h('a', { class: 'plan-head', href: `#/plaene/${active.id}` }, h('h2', {}, active.name), h('span', { class: 'tag' }, 'Aktiv')),
       active.days.length ? dayTiles(active, exercises) : h('p', { class: 'muted' }, 'Noch keine Tage. Tippe auf den Namen, um den Plan zu füllen.'),
-      await checkRow(active, exercises)) : '',
+      await checkRow(active, exercises))) : '',
     ...plans.filter((p) => p !== active).map((plan) =>
-      row(plan.name, plural(plan.days.length, 'Tag', 'Tage'), `#/plaene/${plan.id}`, { boxed: true })),
+      swipe(plan, row(plan.name, plural(plan.days.length, 'Tag', 'Tage'), `#/plaene/${plan.id}`, { boxed: true }))),
     plans.length ? '' : emptyState('Du hast noch keinen Plan. Lege einen an, dann kannst du trainieren.'),
     h('div', { class: 'bottom-action stack' },
       button('Plan vom Coach erstellen lassen', () => { location.hash = '#/erstellen'; }, 'primary big'),
@@ -97,12 +109,7 @@ export async function renderPlan(root, planId) {
     await redraw();
   });
   const erase = safely(async () => {
-    const ok = await confirmSheet('Plan löschen?',
-      `„${plan.name}“ wird endgültig gelöscht. Deine bisherigen Trainings bleiben im Verlauf.`, 'Plan löschen', true);
-    if (!ok) return;
-    await deletePlan(plan.id);
-    await forgetPlan(plan.id);
-    location.hash = '#/plaene';
+    if (await erasePlan(plan)) location.hash = '#/plaene';
   });
 
   root.replaceChildren(

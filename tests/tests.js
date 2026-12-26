@@ -16,6 +16,7 @@ import * as store from '../js/store.js';
 import * as streak from '../js/streak.js';
 import * as streakStore from '../js/streak-store.js';
 import { currentTimer, extendTimer, partLeft, secondsLeft, startTimer } from '../js/timer.js';
+import { swipeToDelete } from '../js/swipe.js';
 import { progressText, targetText } from '../js/views/progress.js';
 import { exerciseStage, exerciseThumb, showTechnique, withTechnique } from '../js/views/technique.js';
 
@@ -366,6 +367,22 @@ test('Vorschaubild: Standbild lädt nach, sonst Körperfigur', () => {
   for (const e of [undefined, { id: store.newId(), name: 'x', primary: [], secondary: [] }]) {
     equal(exerciseThumb(e).querySelectorAll('svg.body-figure').length, 1);
   }
+});
+
+test('Wischen zum Löschen: erst nach Bestätigung verschwindet die Zeile', async () => {
+  const calls = [];
+  let answer = false;
+  const element = swipeToDelete(document.createElement('p'), 'Plan löschen', async () => { calls.push('frage'); return answer; }, () => calls.push('fertig'));
+  document.body.append(element);
+  const action = element.querySelector('button');
+  equal(action.inert, true, 'zugeklappt nicht erreichbar');
+  const tap = async () => { action.click(); await new Promise((r) => { setTimeout(r, 700); }); };
+  await tap();
+  equal([calls, element.inert], [['frage'], false], 'abgebrochen');
+  answer = true;
+  await tap();
+  equal(calls, ['frage', 'frage', 'fertig']);
+  element.remove();
 });
 
 // ---- Coach ----

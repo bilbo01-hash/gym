@@ -79,6 +79,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   Plan-Check, Plan erstellen. Am PC getestet (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.10.0:** Neues Design, Schritt 3 von 3: Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen. Am PC getestet
   (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.11.0:** Pläne löschen per Wischen von rechts nach links, mit Rückfrage. Am PC mit nachgestellter Berührung getestet,
+  auch offline und als Update von 1.10.0 mitten im Training. Noch nicht veröffentlicht.
 
 ## Design
 
@@ -175,6 +177,7 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 - `js/backup.js` Export, Import, Prüfung der Dateien
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
+- `js/swipe.js` Zeile, die sich durch Wischen löschen lässt (bisher nur Pläne). „Plan löschen“ auf der Planseite bleibt als zweiter Weg
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
 - `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Seite „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, iPhone-Abstände und Symbole, `fonts/` Schrift für Zahlen, `icons/` App-Symbole
