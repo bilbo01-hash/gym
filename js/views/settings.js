@@ -79,7 +79,7 @@ export async function renderSettings(root) {
   drawRaise(progress.raiseWhen);
 
   root.replaceChildren(
-    header('Einstellungen', { back: '#/training' }),
+    ...header('Einstellungen', { back: '#/training' }),
     h('h2', {}, 'Daten sichern'),
     h('p', { class: 'muted' }, lastExportAt
       ? `Zuletzt gesichert am ${formatLongDay(lastExportAt)}.`

@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $S=Join-Path $env:TEMP ("gym-offline-test-" + [Guid]::NewGuid().ToString("N"))
 $site="$S/site"; New-Item -ItemType Directory -Force $site | Out-Null
-foreach($n in "css","js","icons","media","tools","index.html","sw.js","version.js","manifest.webmanifest"){ Copy-Item -Recurse (Join-Path $root $n) $site }
+foreach($n in "css","fonts","js","icons","media","tools","index.html","sw.js","version.js","manifest.webmanifest"){ Copy-Item -Recurse (Join-Path $root $n) $site }
 [IO.File]::WriteAllText("$site/version.js", "self.APP_VERSION = '1.0.0';")
 $port=8126; $base="http://localhost:$port"
 $srvArgs="-NoProfile -ExecutionPolicy Bypass -File `"$site/tools/server.ps1`" -Port $port"
@@ -29,21 +29,21 @@ try {
   $video="await w(1200);const v=document.querySelector('.stage video');const a=v.currentTime;await w(400);return [v.paused,v.currentTime!==a,v.videoWidth,v.error?.message??null,(await (await caches.open('gym-medien')).keys()).length]"
   Go "$base/?sw=1"
   Js '1 installiert' $state
-  Js '2 Training, 1 Satz' "await tap('Training starten');const i=document.querySelector('.step-value input');i.value='50';i.dispatchEvent(new Event('input'));await tap('Satz speichern');return document.querySelector('.sets').innerText.slice(0,30)"
+  Js '2 Training, 1 Satz' "await tap('Training starten');const i=document.querySelector('.step-value input');i.value='50';i.dispatchEvent(new Event('input'));await tap('Satz 1 speichern');return document.querySelector('.set-bars').innerText.slice(0,30)"
   Stop-Process -Id $srv.Id; Start-Sleep -Milliseconds 400
   try{ Invoke-WebRequest "$base/" -UseBasicParsing -TimeoutSec 1|Out-Null; 'SERVER LAEUFT NOCH' }catch{ '-- Server aus' }
   Go "$base/?sw=1"
   Js '3 offline neu gestartet' $state
   Js '3b Video offline' $video
-  Js '3c Teilstueck offline' "const r=await fetch('media/machine-chest-press.mp4',{headers:{Range:'bytes=100-199'}});return [r.status,r.headers.get('Content-Range'),(await r.arrayBuffer()).byteLength]"
-  Js '4 offline Satz gespeichert' "await tap('Satz speichern');await w(300);const d=await import('./js/db.js');return (await d.getAll('sets')).length"
+  Js '3c Teilstueck offline' "const r=await fetch('media/machine-chest-press-blau.mp4',{headers:{Range:'bytes=100-199'}});return [r.status,r.headers.get('Content-Range'),(await r.arrayBuffer()).byteLength]"
+  Js '4 offline Satz gespeichert' "await tap('Überspringen');await tap('Satz 2 speichern');await w(300);const d=await import('./js/db.js');return (await d.getAll('sets')).length"
   $v="$site/version.js"; [IO.File]::WriteAllText($v, "self.APP_VERSION = '1.0.1';")
   # Ohne die Mediendateien auf dem Server gelingt das Update nur, wenn schon Geladenes nicht neu geholt wird.
   Remove-Item -Recurse -Force "$site/media"
   $srv=StartSrv; '-- Server an, Version 1.0.1, Medien vom Server entfernt'
   Go "$base/?sw=1"
   Js '5 Update waehrend Training' "await w(1500);$state"
-  Js '6 Training beendet' "await tap('Übung 1 von');await tap('Training beenden');await tap('Training beenden');location.hash='#/training';await w(700);return document.querySelector('.notice')?.innerText"
+  Js '6 Training beendet' "await tap('1 von');await tap('Training beenden');await tap('Training beenden');location.hash='#/training';await w(700);return [...document.querySelectorAll('.card')].find(c=>c.innerText.includes('Neue Version'))?.innerText"
   Js '7 Aktualisieren getippt' "setTimeout(()=>tap('Jetzt aktualisieren'),50);return 1"
   Start-Sleep -Milliseconds 2500
   Js '8 danach' $state

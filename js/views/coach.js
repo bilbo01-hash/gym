@@ -4,7 +4,7 @@ import { LIMITS, OTHER_AREAS, SHARE, STATUS, SUGGESTIONS } from '../coach-rules.
 import { applyToPlan, getIgnored, getWishes, ignoreHint, lastStep, saveWishes, showIgnored, undoLast } from '../coach-store.js';
 import { formatDuration, formatNumber, plural } from '../format.js';
 import { exerciseMap, getPlan, saveExercise } from '../store.js';
-import { button, emptyState, h, header, icon, openSheet, row, safely, toast } from '../ui.js';
+import { button, card, emptyState, h, header, icon, openSheet, row, safely, toast } from '../ui.js';
 import { musclePicker } from './exercises.js';
 import { pendingSaves } from './plans.js';
 import { editWishes, wishesText } from './wishes.js';
@@ -171,7 +171,7 @@ export async function renderCoach(root, planId) {
       }
     });
     const ignore = safely(async () => { await ignoreHint(planId, problem); await redraw(); });
-    return h('section', { class: 'coach-card' },
+    return card('',
       h('h3', {}, title),
       h('p', {}, reason),
       best ? h('p', { class: 'change' }, h('span', { class: 'muted' }, 'Vorschlag'), text) : h('p', { class: 'muted' }, compromise),
@@ -180,7 +180,7 @@ export async function renderCoach(root, planId) {
         button('Ignorieren', ignore, 'secondary', { 'aria-label': `Hinweis ignorieren: ${title}` })));
   };
 
-  const questions = result.missing.map((id) => exercises.get(id)).map((exercise) => h('section', { class: 'coach-card' },
+  const questions = result.missing.map((id) => exercises.get(id)).map((exercise) => card('',
     h('h3', {}, `Welche Muskeln trainiert „${exercise.name}“?`),
     h('p', {}, 'Ohne diese Angabe sind die Sätze unvollständig. Hinweise zu fehlenden Sätzen kommen erst danach.'),
     button('Muskeln angeben', safely(async () => { if (await askMuscles(exercise, wishes)) await redraw({ top: true }); }), 'primary')));
@@ -196,15 +196,15 @@ export async function renderCoach(root, planId) {
 
   const back = `#/plaene/${plan.id}`;
   if (!result.days.length) {
-    root.replaceChildren(header('Plan prüfen', { back, sub: plan.name }),
+    root.replaceChildren(...header('Plan prüfen', { back, sub: plan.name }),
       emptyState('In diesem Plan sind noch keine Übungen. Füge zuerst welche hinzu, dann kann der Coach ihn prüfen.'),
       step ? button('Letzte Änderung rückgängig machen', undo) : '');
     return;
   }
   root.replaceChildren(
-    header('Plan prüfen', { back, sub: plan.name }),
+    ...header('Plan prüfen', { back, sub: plan.name }),
     wishesRow,
-    step ? h('section', { class: 'notice' },
+    step ? card('',
       h('p', {}, h('span', { class: 'muted' }, 'Zuletzt übernommen: '), step.label), button('Rückgängig', undo)) : '',
     h('h2', {}, 'Hinweise'),
     h('div', { class: 'cards' }, questions, first.map(hintCard)),

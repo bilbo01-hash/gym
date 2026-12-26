@@ -12,6 +12,7 @@ const listeners = new Set();
 export const onTimer = (listener) => { listeners.add(listener); };
 export const currentTimer = () => state;
 export const secondsLeft = (timer, now = Date.now()) => (timer.endsAt - now) / 1000;
+export const partLeft = (timer) => Math.max(0, secondsLeft(timer)) / ((timer.endsAt - timer.startedAt) / 1000); // 1 bis 0
 
 const emit = (event) => listeners.forEach((listener) => listener(event));
 const persist = () => setMeta('timer', state).catch((error) => console.error('Timer nicht gespeichert', error));
@@ -29,9 +30,12 @@ export function startTimer(seconds, workoutId) {
   tick();
 }
 
+// Verlängert oder verkürzt (negativ) die Pause. Bleibt keine Zeit übrig, ist sie zu Ende.
 export function extendTimer(seconds) {
   if (!state) return;
-  state = { ...state, endsAt: Math.max(state.endsAt, Date.now()) + seconds * 1000, signaled: false };
+  const endsAt = Math.max(state.endsAt, Date.now()) + seconds * 1000;
+  if (endsAt <= Date.now()) { stopTimer(); return; }
+  state = { ...state, endsAt, signaled: false };
   prepareSound();
   persist();
   tick();

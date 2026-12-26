@@ -4,7 +4,7 @@ import { buildDraft, draftPlan, judge, similarTo, swapInDraft } from '../coach-b
 import { getWishes, saveWishes } from '../coach-store.js';
 import { formatTarget } from '../format.js';
 import { addPlan, exerciseMap, newId, swapItem } from '../store.js';
-import { askText, button, emptyState, h, header, openSheet, row, safely, toast } from '../ui.js';
+import { askText, button, card, emptyState, h, header, openSheet, row, safely, toast } from '../ui.js';
 import { areaRows, dayRow, ratioRow } from './coach.js';
 import { pickExercise } from './exercises.js';
 import { withTechnique } from './technique.js';
@@ -46,7 +46,7 @@ function showForm(root, exercises, wishes) {
     toTop(root);
   }), 'primary');
   root.replaceChildren(
-    header('Plan erstellen', { back: '#/plaene' }),
+    ...header('Plan erstellen', { back: '#/plaene' }),
     h('p', { class: 'muted' }, 'Sag dem Coach, was du möchtest. Er macht daraus einen Entwurf, den du noch ändern kannst. Deine vorhandenen Pläne bleiben, wie sie sind.'),
     h('div', { class: 'form' }, form.elements),
     h('p', { class: 'muted' }, 'Tipp: Übungen, die du gern machst, kannst du unter „Übungen“ als Favorit merken. Der Coach nimmt sie dann bevorzugt.'),
@@ -120,9 +120,9 @@ function showDraft(root, exercises) {
   ];
 
   root.replaceChildren(
-    header('Dein Entwurf', { back: '#/plaene', sub: 'Noch nicht gespeichert', action: button('Wünsche', back, 'quiet', { 'aria-label': 'Wünsche ändern' }) }),
+    ...header('Dein Entwurf', { back: '#/plaene', sub: 'Noch nicht gespeichert', action: button('Wünsche', back, 'quiet', { 'aria-label': 'Wünsche ändern' }) }),
     h('p', {}, draft.reason),
-    verdict.problems.length ? h('section', { class: 'coach-card' },
+    verdict.problems.length ? card('',
       h('h3', {}, 'Das passt nicht ganz zusammen'),
       verdict.problems.map((text) => h('p', {}, text)),
       verdict.compromises.length ? h('p', { class: 'muted' }, verdict.compromises.length > 1 ? 'Mögliche Kompromisse:' : 'Möglicher Kompromiss:') : null,

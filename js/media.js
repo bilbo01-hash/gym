@@ -718,5 +718,5 @@ export const mediaIds = () => Object.keys(MEDIA);
 export function mediaFor(exerciseId) {
   if (!Object.hasOwn(MEDIA, exerciseId)) return undefined;
   const { clip, steps, tips } = MEDIA[exerciseId];
-  return { video: `media/${clip}.mp4`, poster: `media/${clip}.webp`, thumb: `media/${clip}-klein.webp`, steps, tips };
+  return { video: `media/${clip}-blau.mp4`, poster: `media/${clip}-blau.webp`, thumb: `media/${clip}-blau.webp`, steps, tips };
 }

@@ -69,7 +69,17 @@ Laut Animationsprojekt hat noch kein Trainer und keine medizinische Fachperson d
 - **CSP** in `index.html` erlaubt Videos von der eigenen Adresse schon (`default-src 'self'`).
 - **Testserver** `tools/server.ps1` braucht noch die Dateitypen `.mp4` und `.webp` sowie Range-Unterstützung.
 
-### Blaufärbung: Ergebnis des Tests
+### Seit Version 1.8.0: fest umgefärbte Dateien
+
+Alle 51 Videos und Standbilder sind auf die Kartenfarbe `#0F1522` und blaue Muskeln umgerechnet: `media/<id>-blau.mp4` (540 px) und
+`media/<id>-blau.webp` (240 px, durchsichtiger Hintergrund). Der Mischmodus unten und die Dateien `-klein.webp` gibt es nicht mehr.
+Neue Videos lassen sich genauso umfärben. Die Farbtabelle liegt nur lokal in `gym-design/`:
+
+```
+ffmpeg -i ein.mp4 -vf "format=gbrp,lut3d=farbumwandlung.cube,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 23 -an -movflags +faststart aus.mp4
+```
+
+### Blaufärbung bis 1.7.1: Ergebnis des Tests
 
 Getestet in Chrome auf dem PC.
 - `hue-rotate` färbt auch die graue Figur oliv: verworfen.

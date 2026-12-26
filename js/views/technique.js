@@ -73,7 +73,7 @@ const animation = (exercise) => {
 // Große Fläche oben im Training, mit Knopf „Technik“.
 export function exerciseStage(exercise, name) {
   const stage = animation(exercise);
-  stage.append(button('Technik', () => showTechnique(exercise, name), 'secondary small stage-action'));
+  stage.append(button('Technik', () => showTechnique(exercise, name), 'secondary pill stage-action'));
   return stage;
 }
 

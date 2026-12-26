@@ -15,7 +15,7 @@ import * as progressStore from '../js/progress-store.js';
 import * as store from '../js/store.js';
 import * as streak from '../js/streak.js';
 import * as streakStore from '../js/streak-store.js';
-import { secondsLeft } from '../js/timer.js';
+import { currentTimer, extendTimer, partLeft, secondsLeft, startTimer } from '../js/timer.js';
 import { progressText, targetText } from '../js/views/progress.js';
 import { exerciseStage, exerciseThumb, showTechnique, withTechnique } from '../js/views/technique.js';
 
@@ -250,6 +250,18 @@ test('Restzeit hängt nur von der Uhrzeit ab', () => {
   equal(secondsLeft(timer, 1_000_000 + 5_000), -5);
 });
 
+test('Pause verlängern und verkürzen', () => {
+  startTimer(60);
+  extendTimer(30);
+  equal(Math.round(secondsLeft(currentTimer())), 90);
+  equal(partLeft(currentTimer()) > 0.99, true, 'Balken voll');
+  extendTimer(-30);
+  extendTimer(-30);
+  equal(Math.round(secondsLeft(currentTimer())), 30);
+  extendTimer(-30);
+  equal(currentTimer(), null, 'Pause zu Ende');
+});
+
 test('Eingaben mit Komma und Uhrzeit', () => {
   equal(['57,5', '57.5', ' 60 ', '', 'abc', '-5', '1,2,3'].map(parseNumber), [57.5, 57.5, 60, null, null, null, null]);
   equal(['2:30', '3', '2,5', '0:45', 'x'].map(parseDuration), [150, 180, 150, 45, null]);
@@ -289,7 +301,7 @@ test('Animationen gehören zu echten Übungen und sind vollständig', async () =
     }
   }
   equal(new Set(media.map(([, m]) => m.video)).size, media.length, 'Animation doppelt vergeben');
-  equal(media.map(([, m]) => m.video).sort(), (await swList('CLIPS')).map((c) => `media/${c}.mp4`).sort(), 'Offline-Liste');
+  equal(media.map(([, m]) => m.video).sort(), (await swList('CLIPS')).map((c) => `media/${c}-blau.mp4`).sort(), 'Offline-Liste');
   equal([mediaFor('kniebeuge-gibt-es-nicht'), mediaFor(undefined), mediaFor('toString')], [null, null, null].map(() => undefined));
 });
 
@@ -1218,8 +1230,8 @@ test('Kurve: Treppe, Steigerungen und Zeiträume', () => {
 
 test('Fortschritt: Texte', () => {
   const text = (sessions, day, more = {}) => targetText(target(sessions, day, more), RANGE, more.exercise ?? PRESS, dayIn(...day));
-  equal(text(history([1, 1, [60, 7]]), [2, 1]), '60 kg, letztes Mal 7, heute 8');
-  equal(text(history([1, 1, [60, 8, false]]), [2, 1]), '60 kg, letztes Mal 8, heute 8 sauber');
+  equal(text(history([1, 1, [60, 7]]), [2, 1]), 'Heute 60 kg × 8, letztes Mal 7');
+  equal(text(history([1, 1, [60, 8, false]]), [2, 1]), 'Heute 60 kg × 8 sauber, letztes Mal 8');
   equal(text(history([1, 1, [60, 8, true]]), [2, 1]), 'Neue Stufe: 62,5 kg, etwa 6 Wdh.');
   equal(text(history([1, 1, [60, 8, true]]), [1, 3]), 'Diese Woche 60 kg, ab Montag 62,5 kg');
   equal(text([], [1, 1]), 'Erstes Mal: Wähle ein Gewicht für etwa 6 Wdh.');

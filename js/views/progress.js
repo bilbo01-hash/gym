@@ -4,14 +4,14 @@ import { curve, findRecords, nextTarget, notedRaise, pendingQuestion, PERIODS, r
 import { answerClean, getOptions, loadSessions, sessionsOf } from '../progress-store.js';
 import { mondayOf } from '../streak.js';
 import { exerciseMap, getExercise, localDate } from '../store.js';
-import { button, chips, emptyState, h, header, icon, row, safely, toast } from '../ui.js';
+import { button, card, chips, emptyState, h, header, icon, row, safely, toast } from '../ui.js';
 import { withTechnique } from './technique.js';
 
 // ---- Texte ----
 
 const reps = (n) => plural(n, 'Wiederholung', 'Wiederholungen');
 
-// Das Ziel vor der Übung, z. B. „60 kg, letztes Mal 7, heute 8“.
+// Das Ziel vor der Übung, z. B. „Heute 60 kg × 8, letztes Mal 7“.
 export function targetText(target, item, exercise) {
   const load = target.weight === undefined ? '' : formatLoad(target.weight, exercise);
   const amount = (n) => (isHold(exercise) ? `${n} s` : String(n));
@@ -22,8 +22,8 @@ export function targetText(target, item, exercise) {
     case 'raise': return `Neue Stufe: ${load}, etwa ${target.reps} Wdh.`;
     case 'same': return `Diese Woche ${load}, ab Montag ${formatLoad(target.next.weight, exercise)}`;
     default: {
-      const text = `letztes Mal ${amount(target.last.reps)}, heute ${amount(target.reps)}${target.kind === 'clean' ? ' sauber' : ''}`;
-      return load ? `${load}, ${text}` : text[0].toUpperCase() + text.slice(1);
+      const today = formatSet({ weight: target.weight, reps: target.reps }, exercise);
+      return `Heute ${today}${target.kind === 'clean' ? ' sauber' : ''}, letztes Mal ${amount(target.last.reps)}`;
     }
   }
 }
@@ -112,7 +112,7 @@ export function workoutSummary(workout, exercises, all, options, redraw) {
     if (ask) questions.push(h('div', {}, h('p', { class: 'muted' }, item.name), cleanQuestion(ask, exercise, { after: redraw })));
   }
   return lines.length || questions.length
-    ? h('section', { class: 'coach-card' }, h('h2', {}, 'Zusammenfassung'), lines.length > 0 && h('ul', { class: 'summary' }, lines), questions)
+    ? card('', h('h2', {}, 'Zusammenfassung'), lines.length > 0 && h('ul', { class: 'summary' }, lines), questions)
     : null;
 }
 
@@ -141,7 +141,7 @@ export async function renderProgress(root) {
       ` · ${best.kind === 'start' ? 'Startwert, ' : ''}${formatDate(dayTime(best.date))}`];
   };
   const draw = () => root.replaceChildren(
-    header('Fortschritt', { back: '#/verlauf' }),
+    ...header('Fortschritt', { back: '#/verlauf' }),
     ...(list.length ? [
       chips([['kurven', 'Übungen'], ['rekorde', 'Rekorde']], tab, (value) => { tab = value; draw(); }),
       h('div', { class: 'list' }, list.map((e) => withTechnique(e.exercise, e.exercise.name,
@@ -189,10 +189,10 @@ export async function renderExerciseProgress(root, id) {
   if (!exercise) { location.replace('#/fortschritt'); return; }
   const sessions = finished(everything);
   const today = localDate();
-  const back = cameFrom.startsWith('#/fortschritt/') || cameFrom === '#/workout' ? '#/fortschritt' : cameFrom;
+  const back = cameFrom.startsWith('#/fortschritt/') ? '#/fortschritt' : cameFrom;
   const top = header(exercise.name, { back, sub: 'Fortschritt' });
   if (!sessions.length) {
-    root.replaceChildren(top, emptyState('Zu dieser Übung gibt es noch kein abgeschlossenes Training.'));
+    root.replaceChildren(...top, emptyState('Zu dieser Übung gibt es noch kein abgeschlossenes Training.'));
     return;
   }
   const records = findRecords(sessions, exercise, options);
@@ -231,7 +231,7 @@ export async function renderExerciseProgress(root, id) {
   const entry = (r) => h('li', {}, h('span', { class: 'set-value' }, formatSet(r.set, exercise)),
     h('span', { class: 'muted' }, `${recordName(r.kind, exercise)}, ${formatDate(dayTime(r.date))}`));
   const newest = [...records.list].reverse();
-  root.replaceChildren(top, box,
+  root.replaceChildren(...top, box,
     h('h2', {}, 'Rekorde'),
     newest.length ? h('ul', { class: 'records' }, newest.slice(0, 5).map(entry))
       : h('p', { class: 'muted' }, `Ein Satz zählt ab ${options.recordReps} Wiederholungen.`),

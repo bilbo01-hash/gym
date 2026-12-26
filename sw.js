@@ -8,6 +8,7 @@ const CACHE = PREFIX + self.APP_VERSION;
 // Jede neue Programmdatei muss hier stehen (wird von tests/ geprüft).
 const FILES = [
   './', 'version.js', 'manifest.webmanifest', 'css/app.css',
+  'fonts/barlow-condensed-500.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/LICENSE.txt',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'js/app.js', 'js/backup.js', 'js/body.js', 'js/catalog.js', 'js/coach.js', 'js/coach-builder.js', 'js/coach-rules.js', 'js/coach-store.js', 'js/db.js', 'js/format.js', 'js/media.js', 'js/progress.js', 'js/progress-store.js', 'js/store.js', 'js/streak.js', 'js/streak-store.js',
   'js/timer.js', 'js/ui.js', 'js/update.js',
@@ -32,7 +33,7 @@ const CLIPS = [
   'hip-abduction-machine', 'standing-calf-raise-machine', 'seated-calf-raise', 'kneeling-cable-crunch',
   'ab-crunch-machine', 'hanging-leg-raise',
 ];
-const MEDIA = CLIPS.flatMap((clip) => [`media/${clip}.mp4`, `media/${clip}.webp`, `media/${clip}-klein.webp`]);
+const MEDIA = CLIPS.flatMap((clip) => [`media/${clip}-blau.mp4`, `media/${clip}-blau.webp`]);
 
 async function load(file) {
   const response = await fetch(`${file}?v=${self.APP_VERSION}`, { cache: 'reload' });

@@ -11,13 +11,13 @@ const move = (list, from, to) => {
   list.splice(to, 0, ...list.splice(from, 1));
 };
 
-// Karte eines Trainingstags mit Körperfigur. Wird auch auf der Startseite benutzt.
-export function dayCard(day, exercises, target, label) {
+// Karte eines Trainingstags mit Körperfigur.
+function dayCard(day, exercises, target) {
   const names = day.items.map((i) => exercises.get(i.exerciseId)?.name ?? 'Unbekannte Übung').join(', ');
-  const card = row(day.name, [h('span', {}, plural(day.items.length, 'Übung', 'Übungen')), names && h('span', { class: 'card-names' }, names)],
-    target, { trailing: bodyFigure(dayMuscles(day.items, exercises)), label });
-  card.classList.add('card');
-  return card;
+  const element = row(day.name, [h('span', {}, plural(day.items.length, 'Übung', 'Übungen')), names && h('span', { class: 'card-names' }, names)],
+    target, { trailing: bodyFigure(dayMuscles(day.items, exercises)) });
+  element.classList.add('day-card');
+  return element;
 }
 
 export async function renderPlans(root) {
@@ -70,7 +70,7 @@ export async function renderPlan(root, planId) {
   });
 
   root.replaceChildren(
-    header(plan.name, { back: '#/plaene', sub: plan.active ? 'Aktiver Plan' : null, action: button('Umbenennen', rename, 'quiet') }),
+    ...header(plan.name, { back: '#/plaene', sub: plan.active ? 'Aktiver Plan' : null, action: button('Umbenennen', rename, 'quiet') }),
     !plan.active ? button('Diesen Plan verwenden', activate, 'primary') : '',
     button('Plan prüfen', () => { location.hash = `#/coach/${plan.id}`; }),
     h('h2', {}, 'Tage'),
@@ -189,7 +189,7 @@ export async function renderDay(root, planId, dayId) {
   }
 
   root.replaceChildren(
-    header(day.name, { back: `#/plaene/${planId}`, sub: plan.name, action: button('Umbenennen', rename, 'quiet') }),
+    ...header(day.name, { back: `#/plaene/${planId}`, sub: plan.name, action: button('Umbenennen', rename, 'quiet') }),
     day.items.length
       ? h('div', { class: 'list' }, day.items.map((item, i) => {
         const name = exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung';

@@ -1,8 +1,8 @@
 import { DataTooNewError } from './db.js';
 import { formatDuration } from './format.js';
 import { activeWorkout, localDate, seed } from './store.js';
-import { currentTimer, extendTimer, loadTimer, onTimer, secondsLeft, stopTimer } from './timer.js';
-import { button, closeSheets, h, icon, reportError } from './ui.js';
+import { currentTimer, extendTimer, loadTimer, onTimer, partLeft, secondsLeft, stopTimer } from './timer.js';
+import { button, closeSheets, h, icon, reportError, restBar } from './ui.js';
 import { initUpdates } from './update.js';
 import { renderCoach } from './views/coach.js';
 import { renderCreate } from './views/create.js';
@@ -75,14 +75,15 @@ async function navigate() {
 }
 
 // ---- Pausenleiste ----
+// Im Training zeigt der Eingabebereich die Pause (views/workout.js), auf allen anderen Seiten diese Leiste.
 
 const timeText = h('span', { class: 'timer-time' });
 const timeLabel = h('span', { class: 'muted' });
-const timerButtons = h('div', { class: 'timer-buttons' },
+const progress = restBar();
+timerBar.append(
+  h('div', { class: 'timer-text' }, h('div', { class: 'timer-line' }, timeText, timeLabel), progress),
   button('+30 s', () => extendTimer(30), 'secondary', { 'aria-label': 'Pause um 30 Sekunden verlängern' }),
   button('Beenden', stopTimer, 'secondary', { 'aria-label': 'Pause beenden' }));
-const progress = h('div', { class: 'timer-progress' });
-timerBar.append(progress, h('div', { class: 'timer-text' }, timeLabel, timeText), timerButtons);
 
 onTimer(() => {
   const timer = currentTimer();
@@ -91,10 +92,9 @@ onTimer(() => {
   const left = secondsLeft(timer);
   const over = left <= 0;
   timerBar.classList.toggle('over', over);
-  timeLabel.textContent = over ? 'Pause vorbei seit' : 'Pause';
+  timeLabel.textContent = over ? 'seit Pausenende' : 'Pause';
   timeText.textContent = formatDuration(over ? Math.floor(-left) : Math.ceil(left));
-  const total = (timer.endsAt - timer.startedAt) / 1000;
-  progress.style.transform = `scaleX(${over ? 1 : Math.min(1, Math.max(0, left / total))})`;
+  progress.set(partLeft(timer));
 });
 
 // ---- Start ----

@@ -2,3 +2,6 @@
 *.log
 Thumbs.db
 gym-app-*.json
+# Designpaket: nur lokal, wird nie hochgeladen
+gym-design/
+gym-design.zip

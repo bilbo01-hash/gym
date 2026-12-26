@@ -15,15 +15,17 @@ export function h(tag, props = {}, ...children) {
 }
 
 const ICONS = {
-  training: '<path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/>',
-  plan: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
-  history: '<path d="M4 5v4h4M4.6 9a8 8 0 1 1-.6 3M12 8v4.5l3 1.5"/>',
-  exercises: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
-  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  back: '<path d="m14.5 5-7 7 7 7"/>',
-  next: '<path d="m9.5 5 7 7-7 7"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  minus: '<path d="M5 12h14"/>',
+  training: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',
+  plan: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  exercises: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  settings: '<path d="M3 8h9M18 8h3M3 16h3M12 16h9"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  plus: '<path d="M6 12h12M12 6v12"/>',
+  minus: '<path d="M6 12h12"/>',
+  close: '<path d="M7 7l10 10M17 7L7 17"/>',
+  curve: '<path d="M3 17l6-6 4 3 8-8"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v4.5M12 8h.01"/>',
   up: '<path d="m5 14.5 7-7 7 7"/>',
@@ -49,23 +51,43 @@ export const button = (label, onclick, kind = 'secondary', props = {}) =>
 export const iconButton = (name, label, onclick, props = {}) =>
   h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick, ...props }, icon(name));
 
+// Runder Knopf auf der Seite, z. B. Einstellungen oder Kurve.
+export const roundButton = (name, label, onclick) => iconButton(name, label, onclick, { class: 'icon-btn round' });
+
+// Karte: die Grundfläche für alles, was zusammengehört. kind: 'tight' (flacher) oder 'feature' (hervorgehoben).
+export const card = (kind, ...children) => h('section', { class: kind ? `card ${kind}` : 'card' }, children);
+
+// Leiste oben auf Unterseiten: Zurück, Titel in der Mitte, rechts Platz für eine Aktion.
+export const topBar = (title, { back, backLabel = 'Zurück', action } = {}) => h('header', { class: 'bar-top' },
+  h('a', { class: 'icon-btn', href: back, 'aria-label': backLabel }, icon('back')), h('span', {}, title), action);
+
+// Fortschrittsbalken der Pause. set(0 bis 1)
+export function restBar() {
+  const fill = h('div', {});
+  const element = h('div', { class: 'rest-bar', 'aria-hidden': 'true' }, fill);
+  element.set = (part) => { fill.style.transform = `scaleX(${Math.min(1, Math.max(0, part))})`; };
+  return element;
+}
+
+// Kopf einer Seite. Mit back steht sub in der Leiste und der Titel darunter, sonst sub unter dem Titel.
 export function header(title, { back, action, sub } = {}) {
+  if (back) return [topBar(sub ?? '', { back, action }), h('h1', {}, title)];
   return h('header', { class: 'top' },
-    back && h('a', { class: 'icon-btn', href: back, 'aria-label': 'Zurück' }, icon('back')),
     h('div', { class: 'top-text' }, h('h1', {}, title), sub && h('p', { class: 'muted' }, sub)),
     action);
 }
 
 // Antippbare Zeile mit Titel, Zusatztext und Pfeil, auf Wunsch mit Bild davor.
-export function row(title, sub, target, { leading, trailing = icon('next'), label } = {}) {
+export function row(title, sub, target, { leading, trailing = icon('next'), label, boxed = false } = {}) {
+  const kind = boxed ? 'row boxed' : 'row';
   const content = [
     leading,
     h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, title), sub && h('span', { class: 'muted' }, sub)),
     trailing,
   ];
   return typeof target === 'string'
-    ? h('a', { class: 'row', href: target, 'aria-label': label }, content)
-    : h('button', { type: 'button', class: 'row', onclick: target, 'aria-label': label }, content);
+    ? h('a', { class: kind, href: target, 'aria-label': label }, content)
+    : h('button', { type: 'button', class: kind, onclick: target, 'aria-label': label }, content);
 }
 
 let toastTimer;
@@ -149,7 +171,7 @@ export const askText = (title, value, label, okLabel = 'Speichern') =>
   });
 
 // Große Plus- und Minustasten mit antippbarem Wert dazwischen. Gedrückt halten zählt weiter.
-export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999, format = formatNumber, parse = parseNumber, mode = 'decimal', onchange }) {
+export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999, format = formatNumber, parse = parseNumber, mode = 'decimal', big = false, onchange }) {
   let current = value;
   const input = h('input', {
     type: 'text', inputmode: mode, 'aria-label': unit ? `${label} in ${unit}` : label, autocomplete: 'off', enterkeyhint: 'done',
@@ -157,7 +179,13 @@ export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999,
   });
   const show = () => {
     input.value = current === null ? '' : format(current);
-    input.style.width = `${Math.max(2, input.value.length) + 0.6}ch`;
+    fit();
+  };
+  // Ein Komma ist halb so breit wie eine Ziffer. Sehr lange Werte werden in der großen Eingabe etwas kleiner.
+  const fit = () => {
+    const narrow = (input.value.match(/[,.:]/g) ?? []).length;
+    input.style.width = `${Math.max(1, input.value.length - narrow / 2) + 0.3}ch`;
+    input.classList.toggle('long', input.value.length > 5);
   };
   const set = (next) => {
     current = next === null ? null : Math.min(max, Math.max(min, Math.round(next * 100) / 100));
@@ -168,7 +196,7 @@ export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999,
 
   input.addEventListener('focus', () => setTimeout(() => input.select(), 0));
   input.addEventListener('input', () => {
-    input.style.width = `${Math.max(2, input.value.length) + 0.6}ch`;
+    fit();
     const typed = parse(input.value);
     if (typed !== null && typed >= min && typed <= max) onchange(current = typed);
   });
@@ -197,7 +225,7 @@ export function stepper({ label, value, unit = '', step = 1, min = 0, max = 999,
   };
 
   show();
-  const element = h('div', { class: 'stepper' },
+  const element = h('div', { class: big ? 'stepper big' : 'stepper' },
     key('minus', 'verringern', -1),
     h('label', { class: 'step-value' }, h('span', { class: 'step-number' }, input, unit && h('span', { class: 'unit' }, unit)),
       h('span', { class: 'step-label' }, label)),

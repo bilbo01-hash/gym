@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot ".."))
 $S=Join-Path $env:TEMP ("gym-iphone-test-" + [Guid]::NewGuid().ToString("N"))
 $site="$S/site"; New-Item -ItemType Directory -Force $site | Out-Null
-foreach($n in "css","js","icons","media","tools","index.html","sw.js","version.js","manifest.webmanifest"){ Copy-Item -Recurse (Join-Path $root $n) $site }
+foreach($n in "css","fonts","js","icons","media","tools","index.html","sw.js","version.js","manifest.webmanifest"){ Copy-Item -Recurse (Join-Path $root $n) $site }
 $port=8127; $base="http://localhost:$port"
 $srvArgs="-NoProfile -ExecutionPolicy Bypass -File `"$site/tools/server.ps1`" -Port $port"
 function StartSrv { $p=Start-Process powershell -ArgumentList $srvArgs -WindowStyle Hidden -PassThru; foreach($i in 1..40){ try{ Invoke-WebRequest "$base/version.js" -UseBasicParsing -TimeoutSec 1 | Out-Null; break }catch{ Start-Sleep -Milliseconds 150 } }; $p }
@@ -46,9 +46,9 @@ const go=async(n)=>{location.hash='#/'+n;await w(450)};
   $all=$check+@'
 const out=[];for(const n of ['training','plaene','plaene/beispielplan','plaene/beispielplan/bp-ok-a','coach/beispielplan','erstellen','verlauf','fortschritt','fortschritt/brustpresse','uebungen','einstellungen']){await go(n);out.push(check(n,TOP,BOTTOM));}
 await go('uebungen');await tap('Eigene Übung');out.push(check('Fenster klein',TOP,BOTTOM));document.querySelector('dialog').close();
-document.querySelector('.thumb-btn')?.click();await w(500);out.push(check('Fenster Technik',TOP,BOTTOM));document.querySelector('dialog')?.close();
+document.querySelector('.list .row').click();await w(500);out.push(check('Fenster Technik',TOP,BOTTOM));document.querySelector('dialog')?.close();
 await go('training');await tap(document.querySelector('#view').innerText.includes('Training fortsetzen')?'Training fortsetzen':'Training starten');out.push(check('Training',TOP,BOTTOM));
-if(!document.querySelector('.step-value input'))await tap('Weiteren Satz');const i=document.querySelectorAll('.step-value input');i[0].value='50';i[0].dispatchEvent(new Event('input'));i[1].value='8';i[1].dispatchEvent(new Event('input'));await tap('Satz speichern');out.push(check('Training mit Pause und Frage',TOP,BOTTOM));
+if([...document.querySelectorAll('button')].some(b=>b.textContent==='Überspringen'))await tap('Überspringen');if(!document.querySelector('.step-value input'))await tap('Weiteren Satz');const i=document.querySelectorAll('.step-value input');i[0].value='50';i[0].dispatchEvent(new Event('input'));i[1].value='8';i[1].dispatchEvent(new Event('input'));[...document.querySelectorAll('#dock button')].find(b=>/^Satz \d+ speichern$/.test(b.textContent)).click();await w(500);out.push(check('Training mit Pause und Frage',TOP,BOTTOM));
 return [out.filter(x=>!x.endsWith(': ok')),out.length+' Ansichten',document.documentElement.offsetHeight,document.body.offsetHeight];
 '@
   foreach($c in @(@('iPhone 852 zu kurz',393,793,852,59,34),@('iPhone 852 voll',393,852,852,59,34),@('iPhone ohne Home-Strich zu kurz',375,647,667,20,0),@('iPhone ohne Home-Strich voll',375,667,667,20,0))){

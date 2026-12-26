@@ -90,7 +90,7 @@ export async function renderHistoryEntry(root, id) {
   });
 
   root.replaceChildren(
-    header(workout.dayName, { back: '#/verlauf', sub: formatLongDay(workout.startedAt) }),
+    ...header(workout.dayName, { back: '#/verlauf', sub: formatLongDay(workout.startedAt) }),
     h('p', { class: 'muted' }, `${formatTime(workout.startedAt)} bis ${formatTime(workout.finishedAt)} Uhr · ${formatLength(workout.finishedAt - workout.startedAt)} · ${plural(sets.length, 'Satz', 'Sätze')}`),
     workoutSummary(workout, exercises, sessions, options, redraw) ?? '',
     ...sections,

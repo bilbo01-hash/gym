@@ -18,5 +18,6 @@ Einstellungen „Daten exportieren“ antippen.
   und stehen unter der [RepDB Free Tier License](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md).
   Sie sind nur Teil dieser App und **nicht frei weiterverwendbar**, insbesondere nicht als Datensatz oder Schnittstelle.
 - Animationen in `media/`: [free-exercise-3d](https://github.com/webmatehq/free-exercise-3d), CC0 1.0.
+- Schrift der Zahlen in `fonts/`: [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1, siehe `fonts/LICENSE.txt`.
 
 Animationen und Anleitungen dienen nur zur Orientierung. Sie sind nicht medizinisch geprüft.

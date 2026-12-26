@@ -1,9 +1,9 @@
 // Streak-Karte der Startseite und der obere Teil von „Verlauf“: Streak, Joker, Jahreskalender, Trainingstage, Pause.
 import { dayTime, formatDay, formatLongDay, formatMonth, formatTime, formatWeekday, plural } from '../format.js';
 import { afterChange, confirmNews, deletePause, endPause, getStreak, savePause, saveWeekdays } from '../streak-store.js';
-import { addDays, MAX_JOKERS, nextTrainingDay, pauseOn, validFromFor, WEEKS_PER_JOKER, weekdayOf, yearGrid } from '../streak.js';
+import { addDays, MAX_JOKERS, nextTrainingDay, pauseOn, mondayOf, validFromFor, WEEKS_PER_JOKER, weekdayOf, yearGrid } from '../streak.js';
 import { activePlan } from '../store.js';
-import { button, h, icon, iconButton, openSheet, row, safely, toast } from '../ui.js';
+import { button, card, h, icon, iconButton, openSheet, row, safely, toast } from '../ui.js';
 
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -53,22 +53,48 @@ export function newsText({ news, jokers }) {
 
 // ---- Startseite ----
 
+const isPlanned = (state) => ['open', 'planned', 'moved', 'joker', 'failed'].includes(state);
+
+// Sieben Balken für die laufende Woche. Trainingstage haben helle Schrift, heute einen weißen Umriss.
+function weekBars(result) {
+  const monday = mondayOf(result.today);
+  return h('ol', { class: 'week-bars', 'aria-hidden': 'true' }, WEEKDAYS.map((name, i) => {
+    const date = addDays(monday, i);
+    const { state } = result.stateOf(date);
+    return h('li', { class: [DOTS[state] ?? 'grey', (state === 'trained' || isPlanned(state)) && 'planned', date === result.today && 'today'].filter(Boolean).join(' ') },
+      name.slice(0, 2));
+  }));
+}
+
+// Kurzer Stand für die rechte Spalte. Leer, wenn er dort nicht hineinpasst, dann steht statusText unter den Balken.
+function shortStatus(result) {
+  const { settings, today, week } = result;
+  if (pauseOn(settings, today) || settings.schedules[0]?.validFrom > today || week.missed || week.missing > week.possible) return '';
+  if (week.complete) return 'Woche geschafft';
+  const next = nextTrainingDay(result);
+  if (next === today) return 'Heute ist dran';
+  return next ? `Nächstes: ${next <= addDays(today, 6) ? formatWeekday(dayTime(next)) : day(next)}` : '';
+}
+
 export function streakCard(result, redraw) {
   if (!result.settings) {
-    return row('Streak starten', 'Trainingstage festlegen', safely(async () => { if (await editWeekdays(result)) await redraw(); }),
-      { leading: h('span', { class: 'flame off' }, icon('flame')) });
+    return row('Streak starten', 'Trainingstage festlegen', safely(async () => { if (await editWeekdays(result)) await redraw(); }), { boxed: true });
   }
-  const card = h('a', { class: 'streak-card', href: '#/verlauf', 'aria-label': `Streak ${result.streak}, ${result.jokers} von ${MAX_JOKERS} Jokern. ${statusText(result)}. Kalender öffnen` },
-    h('span', { class: result.streak ? 'flame' : 'flame off' }, icon('flame')),
-    h('span', { class: 'streak-number' }, String(result.streak)),
-    h('span', { class: 'streak-text' }, jokerRow(result.jokers), h('span', { class: 'muted' }, statusText(result))),
-    icon('next'));
-  if (!result.news.length) return card;
+  const short = shortStatus(result);
+  const long = short ? '' : statusText(result);
+  const box = h('a', { class: 'card tight', href: '#/verlauf', 'aria-label': `Streak ${result.streak}, ${result.jokers} von ${MAX_JOKERS} Jokern. ${statusText(result)}. Kalender öffnen` },
+    h('div', { class: 'streak-head' },
+      h('span', { class: result.streak ? 'streak-number' : 'streak-number off' }, String(result.streak)),
+      h('span', { class: 'streak-label' }, h('span', {}, result.streak === 1 ? 'Training' : 'Trainings'), h('span', {}, 'in Folge')),
+      h('span', { class: 'streak-side' }, h('span', {}, `${result.jokers} von ${MAX_JOKERS} Jokern`), short && h('span', {}, short))),
+    weekBars(result),
+    long && h('p', { class: 'muted' }, long));
+  if (!result.news.length) return box;
   const { title, text } = newsText(result);
   return [
-    h('section', { class: 'notice', role: 'status' }, h('h2', {}, title), h('p', {}, text),
+    card('', h('h2', {}, title), h('p', {}, text),
       button('Verstanden', safely(async () => { await confirmNews(result); await redraw(); }))),
-    card,
+    box,
   ];
 }
 
@@ -93,7 +119,7 @@ export function streakSection(result, redraw) {
   const weekdays = safely(async () => { if (await editWeekdays(result)) await redraw(); });
   if (!settings) {
     return [
-      h('section', { class: 'hero' },
+      card('',
         h('h2', {}, 'Streak starten'),
         h('p', { class: 'muted' }, 'Lege fest, an welchen Wochentagen du trainierst. Frühere Trainings siehst du schon im Kalender, Ausfälle zählen erst ab jetzt.'),
         button('Trainingstage festlegen', weekdays, 'primary')),
@@ -146,7 +172,7 @@ function yearCard(result, year, { first, last }, show) {
     return element;
   });
   const arrow = (name, label, target) => iconButton(name, label, () => show(target), { disabled: target < first || target > last });
-  return h('section', { class: 'year-card', 'aria-label': `Kalender ${year}` },
+  return card('',
     h('div', { class: 'year-head' },
       first < last && arrow('back', 'Vorheriges Jahr', year - 1),
       h('h2', {}, String(year)),

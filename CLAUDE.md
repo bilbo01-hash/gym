@@ -27,7 +27,7 @@ Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und
 ## Veröffentlichen
 
 1. Neue Dateien in `FILES` in `sw.js` eintragen, neue Animationen in `CLIPS`.
-   Zu neuen Animationen gehören kleine Vorschaubilder: `powershell -ExecutionPolicy Bypass -File tools/vorschaubilder.ps1`.
+   Neue Animationen müssen vorher auf die dunkle Kartenfarbe umgefärbt werden, siehe `PLAN-ANIMATIONEN.md`.
 2. Tests ausführen (siehe unten).
 3. Version in `version.js` erhöhen. Ohne neue Version bekommen installierte Apps kein Update.
 4. Committen und pushen. Veröffentlicht wird nur mit OK des Besitzers.
@@ -73,6 +73,18 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.7.1:** Leerer Streifen unter der Menüleiste und verblasste Überschrift auf dem iPhone behoben, siehe „iPhone-Bildschirm“.
   Am PC mit nachgestellten Abständen geprüft. Veröffentlicht am 26.12.2026, die Wirkung auf dem iPhone ist noch nicht bestätigt.
 
+- **Version 1.8.0:** Neues schwarz-blaues Design, Schritt 1 von 3: zentrale Werte, Schrift, Bausteine, Menüleiste, neue Animationen, Startseite,
+  Training mit Pause im Eingabebereich. Am PC getestet (iPhone-Größe, offline, Update von 1.7.1 mitten im Training). Wartet auf den Test des Besitzers.
+
+## Neues Design (in Arbeit)
+
+Vorlagen liegen nur lokal in `gym-design/` (von Git ausgeschlossen, **nie hochladen**). Der Besitzer hat den Plan bestätigt:
+1. Grundlage, Menüleiste, Startseite, Training mit Pause: fertig mit 1.8.0. Die übrigen Seiten haben schon die neuen Farben, aber noch die alte Anordnung.
+2. Pläne, Trainingstag (Ansicht mit „Training starten“, Bearbeiten hinter „Ändern“), Plan-Check, Coach. Danach öffnen die Kacheln der Startseite den Tag, bis dahin starten sie direkt.
+3. Verlauf, Kurve, Übungen, Technik, Einstellungen, Fenster und Meldungen, dann die Designregeln hier ergänzen.
+
+Schon jetzt gilt: Farben, Schriftgrößen, Abstände und Radien stehen nur oben in `css/app.css`. Karte, Knopf, Zeile und Kopfzeile kommen aus `js/ui.js`.
+
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
@@ -103,12 +115,15 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Animationen | `free-exercise-3d` (CC0), nur benötigte Dateien, in der App gespeichert | Lizenz geklärt, läuft offline |
 | Anleitungen | Deutsche Texte von RepDB, Link in den Einstellungen ist Pflicht | Lizenz verlangt es; nicht als Datensatz weitergeben |
 | Zuordnung | Im Code über feste Übungs-IDs, nicht in der Datenbank | Keine Migration, Nutzerdaten bleiben unberührt |
-| Blaue Muskeln | CSS-Mischmodus `hue`, sonst Originalfarben | `hue-rotate` färbt auch die graue Figur |
-| Pause im Training | Animation wird während der Pause flacher | Name und Sätze bleiben neben der Zeitanzeige sichtbar |
+| Blaue Muskeln | Fest in Videos und Bilder eingerechnet (`-blau`), kein Farbfilter in CSS | Hintergrund entspricht der Kartenfarbe, kein Rand sichtbar |
+| Pause im Training | Die Restzeit ersetzt die Eingabe, der nächste Satz geht nach der Pause oder nach „Überspringen“. Auf anderen Seiten Leiste über dem Menü | Vorgabe der Vorlage, vom Besitzer bestätigt |
+| Höhe der Animation | Sie gibt Platz ab, wenn Name oder Eingabebereich mehr brauchen (`fit` in `js/views/workout.js`) | Die Sätze bleiben immer sichtbar |
+| Schrift | Zahlen in Barlow Condensed (`fonts/`, SIL OFL), Text in der Systemschrift | Vorgabe der Vorlage, läuft offline |
+| App-Symbol | Bleibt grün | iOS übernimmt ein neues erst nach Löschen und Neuinstallieren, dabei gingen die Daten verloren |
 | Muskelangaben | Es gilt unser Katalog, nicht die Einfärbung der Animation. Beim Lesen überschreibt er gespeicherte Angaben (`js/store.js`) | Berichtigungen wirken sofort, ohne Migration |
 | Muskelauswahl | Bei mitgelieferten Übungen keine, bei eigenen freiwillig und zugeklappt | Wunsch des Besitzers: aufgeräumter, Muskeln recherchiert Claude |
 | Muskelquellen | Im Katalog steht jeder Muskel, den RepDB und `free-exercise-3d` übereinstimmend nennen, soweit die App ihn kennt | Nachvollziehbar statt geschätzt |
-| Bilder in Listen | Kleine, fest blau gefärbte Standbilder `media/*-klein.webp`, beim Scrollen nachgeladen | Volle Größe und Mischmodus kosten in langen Listen Speicher und Tempo |
+| Bilder in Listen | Dasselbe Standbild `media/*-blau.webp` (240 px, durchsichtig) wie vor dem Video, beim Scrollen nachgeladen | Klein genug für lange Listen |
 | Coach: Zählweise | Hauptmuskel 1, Hilfsmuskel 0,5. Je Muskelgruppe zählt nur der höchste Anteil einer Übung | Sonst zählte ein Satz Rudern doppelt für den Rücken |
 | Coach: unterer Rücken | Eigener Wert ohne Sollbereich, wie Unterarme und Innenseite Oberschenkel | Kreuzheben ließe den Rücken sonst besser aussehen |
 | Coach: Häufigkeit | Einheiten pro Woche ÷ Tage mit Übungen, Wochentage ändern daran nichts | Die App geht die Tage im Kreis durch |
@@ -147,7 +162,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
 - `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
-- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, iPhone-Abstände, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
+- `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, iPhone-Abstände und Symbole, `fonts/` Schrift für Zahlen, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
 ## Datenmodell (Version 1)

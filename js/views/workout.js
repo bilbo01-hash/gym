@@ -1,13 +1,13 @@
-import { formatDay, formatLoad, formatRange, formatDuration, formatSet, isAssisted, isBodyweight, isHold, parseNumber, plural, startWeight, weightUnit } from '../format.js';
+import { formatDay, formatLoad, formatNumber, formatRange, formatDuration, formatSet, isAssisted, isBodyweight, isHold, parseNumber, plural, startWeight, weightUnit } from '../format.js';
 import { findRecords, lastSets, nextTarget, notedRaise, pendingQuestion, withWeight } from '../progress.js';
 import { getOptions, sessionsOf } from '../progress-store.js';
 import {
   activeWorkout, addSet, changeSet, deleteSet, deleteWorkout, exerciseMap, finishWorkout, localDate, setsOf, suggestSet, swapItem, updateWorkout,
 } from '../store.js';
-import { prepareSound, startTimer, stopTimer } from '../timer.js';
-import { button, confirmSheet, h, icon, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
+import { currentTimer, extendTimer, onTimer, partLeft, prepareSound, secondsLeft, startTimer, stopTimer } from '../timer.js';
+import { button, confirmSheet, h, icon, iconButton, openSheet, restBar, roundButton, row, safely, stepper, toast, topBar } from '../ui.js';
 import { pickExercise } from './exercises.js';
-import { cleanQuestion, noteText, recordName, targetText } from './progress.js';
+import { cleanQuestion, noteText, openProgress, recordName, targetText } from './progress.js';
 import { workoutSavedText } from './streak.js';
 import { exerciseStage, exerciseThumb, withTechnique } from './technique.js';
 
@@ -17,18 +17,19 @@ const whole = (text) => {
 };
 
 // Die beiden Zeilen für Gewicht und Wiederholungen, gemeinsam für Eintragen und Korrigieren.
-const setSteppers = (values, exercise, onchange = () => {}) => (isHold(exercise) ? [
+// big: große Zahlen im Trainingsbildschirm, die Einheit ersetzt dort die Beschriftung.
+const setSteppers = (values, exercise, onchange = () => {}, big = false) => (isHold(exercise) ? [
   stepper({
-    label: 'Gehalten', unit: 's', value: values.reps, step: 5, min: 1, max: 3600, mode: 'numeric', parse: whole,
+    big, label: 'Gehalten', unit: 's', value: values.reps, step: 5, min: 1, max: 3600, mode: 'numeric', parse: whole,
     onchange: (v) => { values.reps = v; onchange(); },
   }),
 ] : [
   stepper({
-    label: isBodyweight(exercise) ? 'Zusatzgewicht' : isAssisted(exercise) ? 'Unterstützung' : 'Gewicht', unit: weightUnit(exercise), value: values.weight,
+    big, label: isBodyweight(exercise) ? 'Zusatzgewicht' : isAssisted(exercise) ? 'Unterstützung' : 'Gewicht', unit: weightUnit(exercise), value: values.weight,
     step: exercise?.step ?? 2.5, max: 999, onchange: (v) => { values.weight = v; onchange(); },
   }),
   stepper({
-    label: 'Wiederholungen', unit: 'Wdh.', value: values.reps, min: 1, max: 200, mode: 'numeric', parse: whole,
+    big, label: 'Wiederholungen', unit: 'Wdh.', value: values.reps, min: 1, max: 200, mode: 'numeric', parse: whole,
     onchange: (v) => { values.reps = v; onchange(); },
   }),
 ]);
@@ -64,6 +65,50 @@ export const enterSet = (title, exercise, values) => openSheet(title, (close) =>
 const drafts = new Map(); // noch nicht gespeicherte Eingaben, solange die App offen ist
 const choices = new Map(); // für heute gewähltes Gewicht nach einer zu großen Steigerung
 let lastSavedAt = 0;
+
+// ---- Pause ----
+
+const restPhase = () => {
+  const timer = currentTimer();
+  return !timer ? 'none' : secondsLeft(timer) > 0 ? 'running' : 'over';
+};
+let onRest = null; // zeichnet die offene Ansicht nach, solange das Training zu sehen ist
+onTimer(() => onRest?.());
+let fitting = null; // passt die Höhe der Animation an, siehe unten
+
+// Läuft die Pause, ersetzt sie die Eingabe: Restzeit, Balken, nächster Satz und Tasten.
+function restView(next, skipKind) {
+  const time = h('p', { class: 'rest-time', role: 'timer' });
+  const bar = restBar();
+  const update = () => {
+    const timer = currentTimer();
+    time.textContent = formatDuration(Math.ceil(secondsLeft(timer)));
+    bar.set(partLeft(timer));
+  };
+  return {
+    update,
+    elements: [
+      time, bar, h('p', { class: 'rest-next' }, next),
+      h('div', { class: 'rest-buttons' },
+        button('−30 s', () => extendTimer(-30), 'secondary', { 'aria-label': 'Pause um 30 Sekunden verkürzen' }),
+        button('+30 s', () => extendTimer(30), 'secondary', { 'aria-label': 'Pause um 30 Sekunden verlängern' }),
+        button('Überspringen', stopTimer, skipKind, { 'aria-label': 'Pause überspringen' })),
+    ],
+  };
+}
+
+// Nach der Pause: schmale Zeile über der Eingabe, die mitzählt, wie lange sie schon vorbei ist.
+function restOver() {
+  const time = h('strong', {});
+  const element = h('div', { class: 'rest-over' }, h('p', {}, 'Pause vorbei seit ', time),
+    button('+30 s', () => extendTimer(30), 'quiet small', { 'aria-label': 'Pause um 30 Sekunden verlängern' }),
+    iconButton('close', 'Anzeige schließen', stopTimer));
+  return { elements: [element], update: () => { time.textContent = formatDuration(Math.floor(-secondsLeft(currentTimer()))); }, remove: () => element.remove() };
+}
+
+// Satzwert ohne Einheit für die schmalen Spalten, z. B. „60 × 7“.
+const shortSet = (set, exercise) => (formatLoad(set.weight, exercise) && !(isAssisted(exercise) && !set.weight)
+  ? `${isBodyweight(exercise) ? '+' : ''}${formatNumber(set.weight)} × ${set.reps}` : formatSet(set, exercise));
 
 export async function renderWorkout(root) {
   const dock = document.getElementById('dock');
@@ -158,6 +203,7 @@ export async function renderWorkout(root) {
     if (values.weight === null) { error.textContent = 'Bitte trage ein Gewicht ein.'; return; }
     prepareSound();
     const saved = await addSet({ workoutId: workout.id, item, ...values });
+    onRest = null; // gezeichnet wird unten, wenn alles gespeichert ist
     lastSavedAt = Date.now();
     drafts.delete(draftKey);
     drafts.delete(extraKey);
@@ -181,9 +227,9 @@ export async function renderWorkout(root) {
     : openBefore
       ? cleanQuestion(openBefore, exercise, { text: 'Letztes Mal sauber?', after: () => { drafts.delete(draftKey); return redraw(); } })
       : null;
-  const goal = h('p', { class: 'goal' }, noted ? `Vorgemerkt: ${noteText(noted, exercise)}`
+  const goalText = noted ? `Vorgemerkt: ${noteText(noted, exercise)}`
     : chosen !== undefined && chosen !== target.weight ? `Heute ${formatLoad(chosen, exercise)}, etwa ${item.repMin} Wdh.`
-      : targetText(target, item, exercise));
+      : targetText(target, item, exercise);
 
   const choose = (weight) => () => { choices.set(choiceKey, weight); drafts.delete(draftKey); redraw(); };
   const stuck = target.stuck && !today.length && chosen === undefined
@@ -195,26 +241,43 @@ export async function renderWorkout(root) {
     : null;
 
   const then = last[today.length];
-  const takeLast = () => { drafts.set(draftKey, { weight: then.weight, reps: then.reps }); redraw(); };
+  const takeLast = () => { // Wert unter dem aktuellen Satz angetippt
+    drafts.set(draftKey, { weight: then.weight, reps: then.reps });
+    redraw();
+  };
   const following = [...items.keys()].map((n) => (index + 1 + n) % items.length).find((n) => n !== index && !isDone(items[n]));
 
+  // ---- Eingabebereich ----
+  const phase = restPhase();
+  const nextName = `Satz ${today.length + 1}`;
+  const goOn = following === undefined
+    ? button('Training beenden', finish, 'primary big')
+    : button(`Weiter: ${items[following].name}`, goTo(following), 'primary big');
+  const rest = phase === 'running'
+    ? restView(entering ? [h('span', { class: 'muted' }, `Danach ${nextName}${values.weight === null || stuck ? '' : ':'}`), values.weight === null || stuck ? '' : ` ${formatSet(values, exercise)}`]
+      : h('span', { class: 'muted' }, 'Alle Sätze dieser Übung geschafft'), entering ? 'primary' : 'secondary')
+    : phase === 'over' ? restOver() : null;
+  rest?.update();
+
   // Nach einer zu großen Steigerung wird erst das Gewicht gewählt, dann eingetragen.
-  dock.replaceChildren(stuck ?? (entering
-    ? h('section', { class: 'entry' },
-      question,
-      h('div', { class: 'entry-head' },
-        h('h2', {}, `Satz ${today.length + 1}`),
-        then && h('button', { type: 'button', class: 'chip', onclick: takeLast }, `Letztes Mal: ${formatSet(then, exercise)}`)),
-      !question && goal,
-      setSteppers(values, exercise, () => { drafts.set(draftKey, values); error.textContent = ''; }),
-      error,
-      button('Satz speichern', save, 'primary big'))
-    : h('section', { class: 'entry' },
-      question ?? (noted && goal),
-      following === undefined
-        ? button('Training beenden', finish, 'primary big')
-        : button(`Weiter: ${items[following].name}`, goTo(following), 'primary big'),
-      button('Weiteren Satz machen', () => { drafts.set(extraKey, true); redraw(); }, 'quiet'))));
+  dock.replaceChildren(phase === 'running'
+    ? h('section', { class: 'entry', 'aria-label': 'Pause' }, question, rest.elements, !entering && goOn)
+    : stuck ?? (entering
+      ? h('section', { class: 'entry', 'aria-label': `${nextName} eintragen` },
+        rest?.elements, question,
+        setSteppers(values, exercise, () => { drafts.set(draftKey, values); error.textContent = ''; }, true),
+        error,
+        button(`${nextName} speichern`, save, 'primary big'))
+      : h('section', { class: 'entry' },
+        rest?.elements, question, goOn,
+        button('Weiteren Satz machen', () => { drafts.set(extraKey, true); redraw(); }, 'quiet'))));
+
+  onRest = () => {
+    const now = restPhase();
+    if (now === phase) rest?.update();
+    else if (phase === 'over' && now === 'none') { rest.remove(); onRest = null; } // Eingabe bleibt stehen
+    else { onRest = null; redraw(); }
+  };
 
   // ---- Vorschaubilder aller Übungen ----
   const thumbs = h('nav', { class: 'thumbs', 'aria-label': 'Übungen dieses Trainings' }, items.map((i, n) => {
@@ -235,35 +298,41 @@ export async function renderWorkout(root) {
     root.replaceChildren(stage);
   }
   for (const child of [...root.children]) if (child !== stage) child.remove();
-  stage.before(
-    h('header', { class: 'top' },
-      h('a', { class: 'icon-btn', href: '#/training', 'aria-label': 'Zurück, Training läuft weiter' }, icon('back')),
-      h('div', { class: 'top-text' }, h('p', { class: 'muted' }, workout.dayName)),
-      button(`Übung ${index + 1} von ${items.length}`, overview, 'secondary small', { 'aria-label': `Übung ${index + 1} von ${items.length}, Übersicht öffnen` })));
+  stage.before(topBar(workout.dayName, {
+    back: '#/training', backLabel: 'Zurück, Training läuft weiter',
+    action: button(`${index + 1} von ${items.length}`, overview, 'quiet small', { 'aria-label': `Übung ${index + 1} von ${items.length}, Übersicht öffnen` }),
+  }));
+
+  // ---- Satzbalken ----
+  const count = Math.max(item.sets, today.length + (entering ? 1 : 0));
+  const bars = h('div', { class: 'set-bars', role: 'group', 'aria-label': 'Sätze' }, Array.from({ length: count }, (_, n) => {
+    const set = today[n];
+    const title = `Satz ${n + 1}`;
+    const content = (value, star) => [h('span', { class: 'set-name' }, title, star && h('span', { class: 'record-star' }, ' ★')), h('span', { class: 'set-load' }, value)];
+    if (set) {
+      return h('button', {
+        type: 'button', class: 'set-bar done', 'aria-label': `${title}: ${formatSet(set, exercise)}${isRecord(set) ? ', Rekord' : ''}, bearbeiten`,
+        onclick: safely(async () => { if (await editSet(set, exercise, title)) await redraw(); }),
+      }, content(shortSet(set, exercise), isRecord(set)));
+    }
+    const value = last[n] ? shortSet(last[n], exercise) : 'offen';
+    const isNext = n === today.length && entering;
+    return isNext && last[n]
+      ? h('button', { type: 'button', class: 'set-bar current', 'aria-label': `${title}, letztes Mal ${formatSet(last[n], exercise)}, Werte übernehmen`, onclick: takeLast }, content(value))
+      : h('div', { class: isNext ? 'set-bar current' : 'set-bar' }, content(value));
+  }));
+  bars.style.setProperty('--columns', Math.min(4, count));
+
   stage.after(
     thumbs,
     h('div', { class: 'exercise-head' },
-      h('div', { class: 'top-text' },
-        h('h1', {}, item.name),
-        h('p', { class: 'muted' }, `${plural(item.sets, 'Satz', 'Sätze')}, ${formatRange(item, exercise)}${isHold(exercise) ? '' : ' Wdh.'}, ${formatDuration(item.restSec)} min Pause`)),
-      iconButton('back', 'Vorherige Übung', goTo(index - 1), { disabled: index === 0 }),
-      iconButton('next', 'Nächste Übung', goTo(index + 1), { disabled: index === items.length - 1 })),
-    h('ol', { class: 'sets' }, Array.from({ length: Math.max(item.sets, today.length + (entering ? 1 : 0)) }, (_, n) => {
-      const set = today[n];
-      const title = `Satz ${n + 1}`;
-      if (set) {
-        return h('li', {}, h('button', {
-          type: 'button', class: 'set done', 'aria-label': `${title}: ${formatSet(set, exercise)}${isRecord(set) ? ', Rekord' : ''}, bearbeiten`,
-          onclick: safely(async () => { if (await editSet(set, exercise, title)) await redraw(); }),
-        }, h('span', { class: 'muted' }, title), h('span', { class: 'set-value' }, formatSet(set, exercise), isRecord(set) && h('span', { class: 'record-star' }, ' ★')), icon('check')));
-      }
-      return h('li', { class: n === today.length && entering ? 'set current' : 'set' },
-        h('span', { class: 'muted' }, title),
-        h('span', { class: 'muted' }, last[n] ? `letztes Mal ${formatSet(last[n], exercise)}` : 'offen'));
-    })),
-    last.length
-      ? h('p', { class: 'muted hint' }, `Letztes Mal am ${formatDay(last[0].completedAt)}, ${plural(last.length, 'Satz', 'Sätze')}.`)
-      : h('p', { class: 'muted hint' }, 'Diese Übung machst du zum ersten Mal. Ab dem nächsten Training siehst du hier deine Werte.'),
+      h('div', { class: 'top-text' }, h('h1', {}, item.name), h('p', { class: 'goal' }, goalText)),
+      exercise && roundButton('curve', 'Fortschrittskurve', () => openProgress(exercise.id))),
+    bars,
+    h('p', { class: 'muted hint' }, `${plural(item.sets, 'Satz', 'Sätze')}, ${formatRange(item, exercise)}${isHold(exercise) ? '' : ' Wdh.'}, ${formatDuration(item.restSec)} min Pause`),
+    h('p', { class: 'muted hint' }, last.length
+      ? `Graue Werte: letztes Mal am ${formatDay(last[0].completedAt)}`
+      : 'Diese Übung machst du zum ersten Mal. Ab dem nächsten Training siehst du hier deine Werte.'),
     !today.length ? button('Übung für heute tauschen', swap, 'quiet') : '');
 
   // Aktives Vorschaubild in die Mitte rücken. Beim ersten Mal hängt die Seite erst danach im Dokument.
@@ -272,5 +341,16 @@ export async function renderWorkout(root) {
     thumbs.scrollLeft = active.offsetLeft - (thumbs.clientWidth - active.offsetWidth) / 2;
   });
 
-  return () => dock.replaceChildren();
+  // Die Animation gibt Platz ab, damit die Sätze immer ganz über dem Eingabebereich stehen, auch bei langen Namen.
+  const view = document.getElementById('view');
+  const fit = () => {
+    stage.style.height = '';
+    const hidden = bars.getBoundingClientRect().bottom - view.getBoundingClientRect().top + view.scrollTop + 14 - view.clientHeight;
+    if (hidden > 0) stage.style.height = `${Math.max(120, stage.offsetHeight - hidden)}px`;
+  };
+  fitting?.disconnect();
+  fitting = new ResizeObserver(fit); // meldet sich beim ersten Anzeigen und wenn der Eingabebereich höher oder flacher wird
+  fitting.observe(view);
+
+  return () => { onRest = null; fitting.disconnect(); dock.replaceChildren(); };
 }
