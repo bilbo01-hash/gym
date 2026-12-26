@@ -28,12 +28,16 @@ const day = date({ weekday: 'short', day: 'numeric', month: 'short' });
 const longDay = date({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const month = date({ month: 'long', year: 'numeric' });
 const weekday = date({ weekday: 'long' });
+const monthName = date({ month: 'long' });
+const fullDate = date({ day: 'numeric', month: 'short', year: 'numeric' });
 const time = date({ hour: '2-digit', minute: '2-digit' });
 
 export const formatDay = (t) => day.format(t);
 export const formatLongDay = (t) => longDay.format(t);
 export const formatMonth = (t) => month.format(t);
 export const formatTime = (t) => time.format(t);
+export const formatMonthName = (t) => monthName.format(t);
+export const formatDate = (t) => fullDate.format(t);
 export const formatWeekday = (t) => weekday.format(t);
 
 // Mittag eines Kalendertags („2026-12-28“), passend für die Formate oben.
@@ -48,15 +52,32 @@ export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export const isBodyweight = (exercise) => exercise?.type === 'bodyweight';
 
+export const isHold = (exercise) => exercise?.type === 'hold';
+export const isAssisted = (exercise) => exercise?.type === 'assisted';
+// Gewicht, das ohne Eingabe gilt. null heißt: Es muss eingetragen werden.
+export const startWeight = (exercise) => (isBodyweight(exercise) || isHold(exercise) ? 0 : null);
+
 export function weightUnit(exercise) {
+  if (isAssisted(exercise)) return 'kg Hilfe';
   if (isBodyweight(exercise)) return 'kg extra';
   return exercise?.equipment === 'kurzhantel' ? 'kg je Hantel' : 'kg';
 }
 
-export function formatSet(set, exercise) {
-  if (isBodyweight(exercise)) return set.weight ? `+${formatNumber(set.weight)} kg × ${set.reps}` : `${set.reps} Wdh.`;
-  return `${formatNumber(set.weight)} kg × ${set.reps}`;
+// Nur das Gewicht. Leer, wenn es keine Rolle spielt.
+export function formatLoad(weight, exercise) {
+  if (isHold(exercise)) return '';
+  if (isAssisted(exercise)) return weight ? `${formatNumber(weight)} kg Hilfe` : 'ohne Hilfe';
+  if (isBodyweight(exercise)) return weight ? `+${formatNumber(weight)} kg` : '';
+  return `${formatNumber(weight)} kg`;
 }
 
-export const formatRange = (item) => (item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`);
-export const formatTarget = (item) => `${item.sets} × ${formatRange(item)} · ${formatDuration(item.restSec)} min Pause`;
+export const formatReps = (reps, exercise) => (isHold(exercise) ? `${reps} s` : `${reps} Wdh.`);
+
+export function formatSet(set, exercise) {
+  const load = formatLoad(set.weight, exercise);
+  return load ? `${load} × ${set.reps}` : formatReps(set.reps, exercise);
+}
+
+export const formatRange = (item, exercise) =>
+  (item.repMin === item.repMax ? `${item.repMin}` : `${item.repMin}–${item.repMax}`) + (isHold(exercise) ? ' s' : '');
+export const formatTarget = (item, exercise) => `${item.sets} × ${formatRange(item, exercise)} · ${formatDuration(item.restSec)} min Pause`;

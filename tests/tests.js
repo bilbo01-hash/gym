@@ -7,13 +7,16 @@ import * as builder from '../js/coach-builder.js';
 import * as rules from '../js/coach-rules.js';
 import * as coachStore from '../js/coach-store.js';
 import * as db from '../js/db.js';
-import { formatDuration, parseDuration, parseNumber } from '../js/format.js';
+import { formatDuration, formatSet, parseDuration, parseNumber } from '../js/format.js';
 import { mediaFor, mediaIds } from '../js/media.js';
 import '../js/range.js';
+import * as progress from '../js/progress.js';
+import * as progressStore from '../js/progress-store.js';
 import * as store from '../js/store.js';
 import * as streak from '../js/streak.js';
 import * as streakStore from '../js/streak-store.js';
 import { secondsLeft } from '../js/timer.js';
+import { progressText, targetText } from '../js/views/progress.js';
 import { exerciseStage, exerciseThumb, showTechnique, withTechnique } from '../js/views/technique.js';
 
 const NAME = 'gym-app-test';
@@ -93,17 +96,19 @@ test('Werte vom letzten Mal kommen aus dem jüngsten anderen Training', async ()
   await doWorkout(0, [[0, 50, 8], [0, 50, 7]]);
   await new Promise((r) => { setTimeout(r, 5); });
   const second = await doWorkout(0, [[0, 52.5, 8], [1, 60, 8]]);
-  equal((await store.lastSets('brustpresse', 'neu', 'bp-a1')).map((s) => s.weight), [52.5]);
-  equal((await store.lastSets('brustpresse', second.id, 'bp-a1')).map((s) => s.reps), [8, 7]);
-  equal(await store.lastSets('kniebeuge', 'neu', 'x'), []);
+  const item = second.items[0];
+  const sessions = await progressStore.sessionsOf('brustpresse');
+  equal(progress.lastSets(sessions, item).map((s) => s.weight), [52.5]);
+  equal(progress.lastSets(sessions.filter((s) => s.workoutId !== second.id), item).map((s) => s.reps), [8, 7]);
+  equal(progress.lastSets([], item), []);
 });
 
 test('Vorschlag für den nächsten Satz', () => {
   const item = { repMin: 6, repMax: 8 };
   const s = (weight, reps) => ({ weight, reps });
-  const suggest = (today, last, bodyweight = false) => store.suggestSet({ today, last, item, bodyweight });
+  const suggest = (today, last, startWeight) => store.suggestSet({ today, last, item, startWeight });
   equal(suggest([], []), s(null, 6), 'erstes Mal');
-  equal(suggest([], [], true), s(0, 6), 'Körpergewicht');
+  equal(suggest([], [], 0), s(0, 6), 'Körpergewicht');
   equal(suggest([], [s(50, 8), s(50, 7)]), s(50, 8), 'erster Satz');
   equal(suggest([s(50, 8)], [s(50, 8), s(47.5, 7)]), s(47.5, 7), 'gleiches Gewicht wie letztes Mal');
   equal(suggest([s(55, 6)], [s(50, 8), s(50, 7)]), s(55, 6), 'heute schwerer');
@@ -1053,6 +1058,255 @@ test('Streak: Alte Wochenziele bleiben unangetastet liegen', async () => {
   await store.savePlan({ ...(await store.activePlan()), sessionsPerWeek: 4 });
   await streakStore.saveWeekdays(MWF, MONDAY);
   equal(await db.getAll('goals'), [old]);
+});
+
+// ---- Ziel, Steigerung, Rekorde, Kurve ----
+
+const RANGE = { id: 'i', repMin: 6, repMax: 8, sets: 3 };
+const PRESS = { id: 'brustpresse', type: 'weight', step: 2.5 };
+// Ein Training aus Sätzen wie [60, 8] oder [60, 8, true]. Das dritte Feld ist die Antwort auf „Saubere Ausführung?“.
+const session = (date, sets, range = RANGE) => ({
+  workoutId: date, date, startedAt: Date.parse(date), done: true, planned: { [range.id]: range.sets },
+  sets: sets.map(([weight, reps, clean], i) => ({
+    id: `${date}#${i + 1}`, itemId: range.id, weight, reps, ...(clean === undefined ? {} : { clean }),
+    targetRepMin: range.repMin, targetRepMax: range.repMax, kind: 'work', position: i + 1,
+  })),
+});
+const history = (...list) => list.map(([w, n, ...sets]) => session(dayIn(w, n), sets));
+const target = (sessions, [w, n], { exercise = PRESS, item = RANGE, ...options } = {}) =>
+  progress.nextTarget({ sessions, item, exercise, options: progress.cleanOptions(options), today: dayIn(w, n) });
+const goal = (t) => [t.kind, t.weight, t.reps];
+
+test('Fortschritt: Mehr Gewicht ist immer besser, danach zählen Wiederholungen', () => {
+  const s = (weight, reps) => ({ weight, reps });
+  equal(progress.compareSets(s(62.5, 6), s(60, 8), PRESS) > 0, true, '62,5 × 6 vor 60 × 8');
+  equal(progress.compareSets(s(60, 8), s(60, 7), PRESS) > 0, true, '60 × 8 vor 60 × 7');
+  equal(progress.bestSet([s(60, 8), s(62.5, 4), s(60, 9)], PRESS), s(62.5, 4));
+  equal(progress.bestSet([s(20, 8), s(15, 6)], { type: 'assisted' }), s(15, 6), 'weniger Hilfe');
+  equal(progress.bestSet([s(0, 40), s(0, 55)], { type: 'hold' }), s(0, 55), 'länger halten');
+  equal(progress.bestSet([], PRESS), null);
+});
+
+test('Fortschritt: Ziel aus dem letzten Training', () => {
+  equal(goal(target([], [1, 1])), ['first', undefined, 6]);
+  equal(goal(target(history([1, 1, [60, 7], [60, 6]]), [2, 1])), ['more', 60, 8]);
+  equal(goal(target(history([1, 1, [60, 4]]), [2, 1])), ['more', 60, 5]);
+});
+
+test('Fortschritt: 60 kg × 8 sauber steigert erst in der nächsten Woche', () => {
+  const done = history([1, 1, [60, 8, true], [60, 7]]);
+  equal(goal(target(done, [1, 5])), ['same', 60, 8], 'gleiche Woche');
+  equal(target(done, [1, 5]).next, { from: 60, weight: 62.5, validFrom: dayIn(2, 1) });
+  equal(goal(target(done, [1, 7])), ['same', 60, 8], 'Sonntag');
+  equal(goal(target(done, [2, 1])), ['raise', 62.5, 6], 'Montag');
+  equal(goal(target(done, [9, 3])), ['raise', 62.5, 6], 'lange Pause');
+  // Kommt die Übung in der Woche noch einmal vor, bleibt die Steigerung vorgemerkt, auch mit weniger Wiederholungen.
+  const twice = history([1, 1, [60, 8, true]], [1, 5, [60, 6]]);
+  equal([goal(target(twice, [1, 6])), goal(target(twice, [2, 1]))], [['same', 60, 8], ['raise', 62.5, 6]]);
+  equal(goal(target(history([1, 1, [60, 10, true]]), [2, 1])), ['raise', 62.5, 6], 'mehr als 8: trotzdem eine Stufe');
+  equal(goal(target(done, [2, 1], { exercise: { ...PRESS, step: 5 } })), ['raise', 65, 6], 'eigene Stufe');
+});
+
+test('Fortschritt: Unsauber oder nicht beantwortet steigert nicht', () => {
+  const dirty = history([1, 1, [60, 8, false]]);
+  equal([goal(target(dirty, [2, 1])), target(dirty, [2, 1]).ask], [['clean', 60, 8], null]);
+  const open = target(history([1, 1, [60, 8], [60, 8]]), [2, 1]);
+  equal([goal(open), open.ask.id], [['clean', 60, 8], `${dayIn(1, 1)}#2`], 'fragt nach');
+});
+
+test('Fortschritt: Wann nach der Ausführung gefragt wird', () => {
+  const ask = (sets, options) => progress.openQuestion(session(MONDAY, sets), RANGE, progress.cleanOptions(options), PRESS)?.position ?? null;
+  equal([ask([[60, 7]]), ask([[60, 8]]), ask([[60, 8, true], [60, 8]]), ask([[60, 8, false], [60, 7]]), ask([[60, 8, false], [60, 8]])],
+    [null, 1, null, null, 2]);
+  equal(ask([[62.5, 5], [60, 8]]), null, 'leichterer Satz entscheidet nichts');
+  const all = { raiseWhen: 'all' };
+  equal([ask([[60, 8]], all), ask([[60, 8], [60, 8], [60, 8]], all), ask([[60, 8], [60, 8], [60, 7]], all)], [null, 3, null]);
+});
+
+test('Fortschritt: Ist die Steigerung in dieser Woche schon vorgemerkt, wird nicht noch einmal gefragt', () => {
+  const ask = (past, now) => progress.pendingQuestion(past, now, RANGE, progress.DEFAULT_OPTIONS, PRESS)?.position ?? null;
+  const [first] = history([1, 1, [60, 8, true]]);
+  equal([ask([first], ...history([1, 4, [60, 8]])), ask([first], ...history([2, 1, [60, 8]])), ask([], first), ask([], ...history([1, 4, [60, 8]]))],
+    [null, 1, null, 1]);
+});
+
+test('Fortschritt: Steigerung erst, wenn alle Sätze die Obergrenze erreichen', () => {
+  const all = { raiseWhen: 'all' };
+  equal(goal(target(history([1, 1, [60, 8, true], [60, 7], [60, 6]]), [2, 1], all)), ['clean', 60, 8]);
+  equal(goal(target(history([1, 1, [60, 8], [60, 8], [60, 8, true]]), [2, 1], all)), ['raise', 62.5, 6]);
+  equal(goal(target(history([1, 1, [60, 8], [57.5, 8], [60, 8, true]]), [2, 1], all)), ['clean', 60, 8], 'ein leichterer Satz');
+  equal(goal(target(history([1, 1, [60, 8], [60, 8], [60, 8, true], [60, 5]]), [2, 1], all)), ['raise', 62.5, 6], 'Zusatzsatz schadet nicht');
+});
+
+test('Fortschritt: Es zählt, was wirklich gemacht wurde', () => {
+  const done = [1, 1, [60, 8, true]];
+  equal(goal(target(history(done, [2, 1, [60, 7]]), [3, 1])), ['more', 60, 8], 'Vorschlag nicht genommen');
+  equal(goal(target(history(done, [2, 1, [65, 5]]), [3, 1])), ['more', 65, 6], 'mehr genommen');
+  equal(goal(target(history(done, [1, 4, [62.5, 5]]), [2, 1])), ['more', 62.5, 6], 'schon in derselben Woche gesteigert');
+  equal(goal(target(history([1, 1, [60, 7], [62.5, 5]]), [2, 1])), ['more', 62.5, 6]);
+});
+
+test('Fortschritt: Nach einer Steigerung zweimal unter 6', () => {
+  const stuck = (...list) => target(history([1, 1, [60, 8, true]], ...list), [9, 1]).stuck;
+  equal(stuck([2, 1, [62.5, 5]]), undefined, 'einmal');
+  equal(stuck([2, 1, [62.5, 5]], [3, 1, [62.5, 4], [62.5, 3]]), { back: 60, smaller: 61.25 });
+  equal(stuck([2, 1, [62.5, 5]], [3, 1, [62.5, 6]]), undefined, 'erholt');
+  equal(stuck([2, 1, [62.5, 5]], [3, 1, [62.5, 6]], [4, 1, [62.5, 5]]), undefined, 'nicht in Folge');
+  equal(stuck([2, 1, [65, 5]], [3, 1, [65, 5]]), { back: 60, smaller: 62.5 }, 'großer Sprung');
+  equal(stuck([2, 1, [57.5, 5]], [3, 1, [57.5, 5]]), undefined, 'keine Steigerung davor');
+  equal(target(history([1, 1, [60, 5]], [2, 1, [60, 5]]), [3, 1]).stuck, undefined, 'noch nie gesteigert');
+  // Nach dem Zurückgehen läuft alles normal weiter.
+  equal(goal(target(history([1, 1, [60, 8, true]], [2, 1, [62.5, 5]], [3, 1, [62.5, 5]], [4, 1, [60, 8, true]]), [5, 1])), ['raise', 62.5, 6]);
+});
+
+test('Fortschritt: Verschiedene Bereiche steigern getrennt', () => {
+  const light = { id: 'j', repMin: 10, repMax: 12, sets: 3 };
+  const mixed = [session(dayIn(1, 1), [[60, 8, true]]), session(dayIn(1, 4), [[45, 11]], light)];
+  equal(goal(target(mixed, [2, 1])), ['raise', 62.5, 6]);
+  equal(goal(target(mixed, [2, 1], { item: light })), ['more', 45, 12]);
+  equal(goal(target(mixed, [2, 1], { item: { id: 'k', repMin: 8, repMax: 12, sets: 3 } })), ['more', 45, 12], 'neuer Bereich nimmt das letzte Training');
+  equal(progress.lastSets(mixed, RANGE).map((s) => s.weight), [60]);
+});
+
+test('Fortschritt: Körpergewicht, Unterstützung und Halten', () => {
+  const body = { exercise: { type: 'bodyweight', step: 2.5 } };
+  equal(goal(target(history([1, 1, [0, 8]]), [2, 1], body)), ['more', 0, 9], 'nur Wiederholungen');
+  equal(goal(target(history([1, 1, [5, 8, true]]), [2, 1], body)), ['raise', 7.5, 6], 'mit Zusatzgewicht');
+  const help = { exercise: { type: 'assisted', step: 5 } };
+  equal(goal(target(history([1, 1, [20, 8, true]]), [2, 1], help)), ['raise', 15, 6], 'weniger Hilfe');
+  equal(goal(target(history([1, 1, [2, 8, true]]), [2, 1], help)), ['raise', 0, 6], 'nie unter 0');
+  equal(goal(target(history([1, 1, [0, 8]]), [2, 1], help)), ['more', 0, 9], 'ohne Hilfe');
+  equal(target(history([1, 1, [20, 8, true]], [2, 1, [15, 5]], [3, 1, [15, 5]]), [4, 1], help).stuck, { back: 20, smaller: 17.5 });
+  const hold = { exercise: { type: 'hold' }, item: { id: 'i', repMin: 30, repMax: 60, sets: 3 } };
+  equal(goal(target(history([1, 1, [0, 60]]), [2, 1], hold)), ['more', 0, 65]);
+});
+
+const recordsOf = (sessions, exercise = PRESS, recordReps = 5) =>
+  progress.findRecords(sessions, exercise, { raiseWhen: 'any', recordReps }).list.map((r) => [r.kind, r.set.weight, r.set.reps]);
+
+test('Rekorde: Startwert, Gewicht und Wiederholungen', () => {
+  const list = history([1, 1, [55, 8], [60, 7]], [2, 1, [60, 7], [57.5, 12]], [3, 1, [60, 8]], [4, 1, [62.5, 4], [62.5, 5], [62.5, 6]], [5, 1, [60, 10], [62.5, 6]]);
+  equal(recordsOf(list), [['start', 60, 7], ['reps', 60, 8], ['weight', 62.5, 5], ['reps', 62.5, 6]]);
+  equal(recordsOf(list, PRESS, 4)[2], ['weight', 62.5, 4], 'Grenze einstellbar');
+  const records = progress.findRecords(list, PRESS);
+  const best = progress.recordIn(records, dayIn(4, 1));
+  equal([best.kind, best.set.weight, best.set.reps], ['weight', 62.5, 6], 'Zusammenfassung zeigt den besten');
+  equal([progress.recordIn(records, dayIn(1, 1)), progress.recordIn(records, dayIn(5, 1))], [null, null], 'Start und Gleichstand');
+});
+
+test('Rekorde: Sonderfälle', () => {
+  equal(recordsOf(history([1, 1, [100, 3]], [2, 1, [60, 6]])), [['start', 60, 6]], 'zu wenige Wiederholungen sind kein Start');
+  equal(recordsOf(history([1, 1, [0, 3]], [2, 1, [0, 4]], [3, 1, [2.5, 3]], [4, 1, [2.5, 5]]), { type: 'bodyweight' }),
+    [['start', 0, 3], ['reps', 0, 4], ['weight', 2.5, 5]]);
+  equal(recordsOf(history([1, 1, [20, 8]], [2, 1, [25, 10]], [3, 1, [15, 6]]), { type: 'assisted' }), [['start', 20, 8], ['weight', 15, 6]]);
+  equal(recordsOf(history([1, 1, [0, 40]], [2, 1, [0, 45]]), { type: 'hold' }), [['start', 0, 40], ['reps', 0, 45]]);
+  equal(recordsOf([]), []);
+});
+
+test('Kurve: Treppe, Steigerungen und Zeiträume', () => {
+  const list = history([1, 1, [60, 7]], [2, 1, [60, 8, true]], [3, 1, [62.5, 6]], [12, 1, [62.5, 7]]);
+  const at = (period, exercise = PRESS) => progress.curve(list, exercise, { period, today: dayIn(12, 1) });
+  equal(at('alles').points.map((p) => [p.value, p.best.reps, p.raised, p.changed, p.record]),
+    [[60, 7, false, true, null], [60, 8, false, false, 'reps'], [62.5, 6, true, true, 'weight'], [62.5, 7, false, false, 'reps']]);
+  equal([at('4w'), at('3m'), at('1j')].map((c) => c.points.length), [1, 4, 4]);
+  equal(at('4w').points[0].record, 'reps', 'Rekorde zählen über den Zeitraum hinaus');
+  const body = progress.curve(history([1, 1, [0, 7]], [2, 1, [0, 9]]), { type: 'bodyweight' }, { today: dayIn(3, 1) });
+  equal([body.axis, body.points.map((p) => p.value)], ['reps', [7, 9]]);
+  const help = progress.curve(history([1, 1, [20, 8]], [2, 1, [15, 6]]), { type: 'assisted' }, { today: dayIn(3, 1) });
+  equal(help.points.map((p) => [p.value, p.raised]), [[-20, false], [-15, true]], 'weniger Hilfe geht nach oben');
+});
+
+test('Fortschritt: Texte', () => {
+  const text = (sessions, day, more = {}) => targetText(target(sessions, day, more), RANGE, more.exercise ?? PRESS, dayIn(...day));
+  equal(text(history([1, 1, [60, 7]]), [2, 1]), '60 kg, letztes Mal 7, heute 8');
+  equal(text(history([1, 1, [60, 8, false]]), [2, 1]), '60 kg, letztes Mal 8, heute 8 sauber');
+  equal(text(history([1, 1, [60, 8, true]]), [2, 1]), 'Neue Stufe: 62,5 kg, etwa 6 Wdh.');
+  equal(text(history([1, 1, [60, 8, true]]), [1, 3]), 'Diese Woche 60 kg, ab Montag 62,5 kg');
+  equal(text([], [1, 1]), 'Erstes Mal: Wähle ein Gewicht für etwa 6 Wdh.');
+  const line = (sessions, period = 'alles', today = dayIn(12, 1)) => progressText(sessions, PRESS, progress.DEFAULT_OPTIONS, { period, today });
+  equal(line(history([1, 1, [57.5, 8, true]], [10, 1, [62.5, 7]])), '+5 kg seit Januar, noch 1 Wiederholung bis zur nächsten Stufe');
+  // Weniger Wiederholungen oder weniger Gewicht erscheinen nie als Rückschritt.
+  const after = line(history([1, 1, [60, 8, true]], [2, 1, [62.5, 5]]));
+  equal(after, '+2,5 kg seit Januar, noch 3 Wiederholungen bis zur nächsten Stufe');
+  equal(line(history([1, 1, [62.5, 5]], [2, 1, [60, 7]])), '60 kg, noch 1 Wiederholung bis zur nächsten Stufe');
+  equal(/[-−]\d|weniger|schlechter/.test(after), false);
+});
+
+// Trägt ein beendetes Training mit Sätzen für die erste Übung des Plans ein.
+async function pressOn(date, sets) {
+  const id = await workoutOn(date, 0);
+  const workout = await store.getWorkout(id);
+  for (const [i, [weight, reps]] of sets.entries()) {
+    await store.addSet({ workoutId: id, item: workout.items[0], weight, reps, completedAt: workout.startedAt + i });
+  }
+  return id;
+}
+
+test('Fortschritt: Rekordsatz löschen oder korrigieren wirkt sofort, alte Daten bleiben gleich', async () => {
+  await store.seed();
+  await pressOn(dayIn(1, 1), [[60, 7]]);
+  await pressOn(dayIn(2, 1), [[60, 8]]);
+  const id = await pressOn(dayIn(3, 1), [[62.5, 6]]);
+  const before = await db.dumpAll();
+  const best = async () => {
+    const { set } = progress.findRecords(await progressStore.sessionsOf('brustpresse'), PRESS).best;
+    return [set.weight, set.reps];
+  };
+  equal(await best(), [62.5, 6]);
+  equal(await db.dumpAll(), before, 'Berechnen ändert nichts');
+  const [set] = await store.setsOf(id);
+  await store.changeSet(set, { weight: 62.5, reps: 4 });
+  equal(await best(), [60, 8], 'korrigiert');
+  await store.changeSet(set, { weight: 65, reps: 5 });
+  equal(await best(), [65, 5]);
+  await store.deleteSet(set.id);
+  equal(await best(), [60, 8], 'gelöscht');
+});
+
+test('Fortschritt: Antwort steht am Satz, übersteht Korrektur, Export und Import', async () => {
+  await store.seed();
+  const id = await pressOn(dayIn(1, 1), [[60, 8]]);
+  const at = async () => goal(target(await progressStore.sessionsOf('brustpresse'), [2, 1], { item: { ...RANGE, sets: 4 } }));
+  const [set] = await store.setsOf(id);
+  equal(await at(), ['clean', 60, 8]);
+  const answered = await progressStore.answerClean(set.id, true);
+  equal([answered.weight, answered.reps, answered.clean], [60, 8, true]);
+  equal(await at(), ['raise', 62.5, 6]);
+  await store.changeSet(answered, { weight: 60, reps: 7 });
+  equal(await at(), ['more', 60, 8], 'doch nur 7');
+  await store.changeSet(answered, { weight: 60, reps: 8 });
+  await progressStore.saveOptions({ recordReps: 6 });
+  const text = await backup.toFile(await backup.createExport()).text();
+  await fresh();
+  await store.seed();
+  await backup.applyImport(backup.parseImport(text).data);
+  equal(await at(), ['raise', 62.5, 6]);
+  equal([await progressStore.getOptions(), (await store.getSettings()).sound], [{ raiseWhen: 'any', recordReps: 6 }, true]);
+  equal([null, 5, { raiseWhen: 'x', recordReps: -1 }].map(progress.cleanOptions), [1, 2, 3].map(() => progress.DEFAULT_OPTIONS));
+});
+
+test('Fortschritt: Alle Übungen auf einmal geladen ergibt dasselbe wie einzeln', async () => {
+  await store.seed();
+  await doWorkout(0, [[0, 50, 8], [1, 60, 7]]);
+  await doWorkout(1, [[0, 100, 8]]);
+  const all = await progressStore.loadSessions();
+  equal([...all.keys()].sort(), ['beinpresse', 'brustpresse', 'latzug']);
+  for (const [id, sessions] of all) equal(sessions, await progressStore.sessionsOf(id), id);
+  equal(await progressStore.sessionsOf('kniebeuge'), []);
+});
+
+test('Halteübungen und unterstützte Übungen: Anzeige und Bereich', () => {
+  const [hold, help] = [{ id: 'h', type: 'hold' }, { id: 'a', type: 'assisted' }];
+  equal([formatSet({ weight: 0, reps: 45 }, hold), formatSet({ weight: 20, reps: 8 }, help), formatSet({ weight: 0, reps: 8 }, help)],
+    ['45 s', '20 kg Hilfe × 8', 'ohne Hilfe × 8']);
+  equal([formatSet({ weight: 0, reps: 8 }, { type: 'bodyweight' }), formatSet({ weight: 5, reps: 8 }, { type: 'bodyweight' }), formatSet({ weight: 60, reps: 8 }, PRESS)],
+    ['8 Wdh.', '+5 kg × 8', '60 kg × 8']);
+  const item = store.newItem(hold);
+  equal([item.exerciseId, item.repMin, item.repMax], ['h', 30, 60]);
+  const back = store.swapItem(item, hold, PRESS);
+  equal([back.id, back.exerciseId, back.repMin, back.repMax], [item.id, 'brustpresse', 6, 8]);
+  equal(store.swapItem({ ...back, repMax: 12 }, PRESS, help).repMax, 12, 'Bereich bleibt');
+  equal(coach.usable(new Map([['h', { ...hold, primary: ['bauch'], secondary: [] }]]), wish()), [], 'nie im Entwurf des Coachs');
 });
 
 const list = document.getElementById('list');

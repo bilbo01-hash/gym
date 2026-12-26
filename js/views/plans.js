@@ -1,7 +1,7 @@
 import { bodyFigure, dayMuscles } from '../body.js';
 import { forgetPlan } from '../coach-store.js';
-import { formatDuration, formatTarget, parseDuration, parseNumber, plural } from '../format.js';
-import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan } from '../store.js';
+import { formatDuration, formatTarget, isHold, parseDuration, parseNumber, plural } from '../format.js';
+import { activatePlan, createPlan, deletePlan, exerciseMap, getPlan, listPlans, newId, newItem, savePlan, swapItem } from '../store.js';
 import { askText, button, confirmSheet, emptyState, h, header, iconButton, openSheet, row, safely, stepper, toast } from '../ui.js';
 import { pickExercise } from './exercises.js';
 import { withTechnique } from './technique.js';
@@ -135,7 +135,7 @@ export async function renderDay(root, planId, dayId) {
   const add = safely(async () => {
     const exercise = await pickExercise('Übung hinzufügen');
     if (!exercise) return;
-    const item = newItem(exercise.id);
+    const item = newItem(exercise);
     day.items.push(item);
     await saveAndRedraw();
     await edit(item);
@@ -160,9 +160,11 @@ export async function renderDay(root, planId, dayId) {
     const name = () => exercises.get(item.exerciseId)?.name ?? 'Übung';
     const action = await openSheet(name(), (close) => {
       // "von" und "bis" schieben sich gegenseitig mit, damit der Bereich immer stimmt.
-      const from = stepper({ label: 'Wiederholungen von', value: item.repMin, min: 1, max: 100, mode: 'numeric', parse: whole,
+      const hold = isHold(exercises.get(item.exerciseId));
+      const range = { min: 1, max: hold ? 3600 : 100, step: hold ? 5 : 1, unit: hold ? 's' : '', mode: 'numeric', parse: whole };
+      const from = stepper({ ...range, label: hold ? 'Halten von' : 'Wiederholungen von', value: item.repMin,
         onchange: save((v) => { item.repMin = v; if (item.repMax < v) to.show(item.repMax = v); }) });
-      const to = stepper({ label: 'Wiederholungen bis', value: item.repMax, min: 1, max: 100, mode: 'numeric', parse: whole,
+      const to = stepper({ ...range, label: hold ? 'Halten bis' : 'Wiederholungen bis', value: item.repMax,
         onchange: save((v) => { item.repMax = v; if (item.repMin > v) from.show(item.repMin = v); }) });
       return [
         stepper({ label: 'Sätze', value: item.sets, min: 1, max: 20, mode: 'numeric', parse: whole, onchange: save((v) => { item.sets = v; }) }),
@@ -179,7 +181,7 @@ export async function renderDay(root, planId, dayId) {
     await queue;
     if (action === 'swap') {
       const exercise = await pickExercise('Andere Übung wählen');
-      if (exercise) item.exerciseId = exercise.id;
+      if (exercise) Object.assign(item, swapItem(item, exercises.get(item.exerciseId), exercise));
     }
     if (action === 'remove') day.items = day.items.filter((i) => i !== item);
     if (action) await savePlan(plan);
@@ -193,7 +195,7 @@ export async function renderDay(root, planId, dayId) {
         const name = exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung';
         const shift = (offset) => safely(async () => { move(day.items, i, i + offset); await saveAndRedraw(); });
         return withTechnique(exercises.get(item.exerciseId), name,
-          row(name, formatTarget(item), safely(() => edit(item)), { trailing: '' }),
+          row(name, formatTarget(item, exercises.get(item.exerciseId)), safely(() => edit(item)), { trailing: '' }),
           iconButton('up', `${name} nach oben`, shift(-1), { disabled: i === 0 }),
           iconButton('down', `${name} nach unten`, shift(1), { disabled: i === day.items.length - 1 }));
       }))

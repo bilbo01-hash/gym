@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { req } from './db.js';
 import { CATALOG, CATALOG_VERSION, samplePlan } from './catalog.js';
+import { isHold } from './format.js';
 
 export const newId = () => crypto.randomUUID();
 
@@ -93,7 +94,13 @@ export async function deletePlan(id) {
   await db.remove('plans', id);
 }
 
-export const newItem = (exerciseId) => ({ id: newId(), exerciseId, sets: 4, repMin: 6, repMax: 8, restSec: 180 });
+// Bei Halteübungen stehen in repMin, repMax und reps Sekunden.
+const rangeFor = (exercise) => (isHold(exercise) ? { repMin: 30, repMax: 60 } : { repMin: 6, repMax: 8 });
+export const newItem = (exercise) => ({ id: newId(), exerciseId: exercise.id, sets: 4, ...rangeFor(exercise), restSec: 180 });
+
+// Tauscht die Übung eines Eintrags. Der Bereich bleibt, außer es wird zwischen Wiederholungen und Sekunden gewechselt.
+export const swapItem = (item, from, to) =>
+  ({ ...item, exerciseId: to.id, ...(isHold(from) === isHold(to) ? {} : rangeFor(to)) });
 
 // ---- Trainings ----
 
@@ -176,35 +183,14 @@ export function addSet({ workoutId, item, weight, reps, completedAt = Date.now()
   });
 }
 
+export const hasSets = async (exerciseId) => (await db.run(['sets'], 'readonly', (tx) =>
+  req(tx.objectStore('sets').index('exercise').count(IDBKeyRange.bound([exerciseId, 0], [exerciseId, Infinity]))))) > 0;
 export const changeSet = (set, { weight, reps }) => db.put('sets', { ...set, weight, reps, updatedAt: Date.now() });
 export const deleteSet = (id) => db.remove('sets', id);
 
-// Sätze derselben Übung aus dem letzten anderen Training.
-export function lastSets(exerciseId, workoutId, itemId) {
-  return db.run(['sets'], 'readonly', async (tx) => {
-    const store = tx.objectStore('sets');
-    const range = IDBKeyRange.bound([exerciseId, 0], [exerciseId, Infinity]);
-    const previous = await new Promise((resolve, reject) => {
-      const cursor = store.index('exercise').openCursor(range, 'prev');
-      cursor.onerror = () => reject(cursor.error);
-      cursor.onsuccess = () => {
-        const hit = cursor.result;
-        if (!hit) resolve(null);
-        else if (hit.value.workoutId !== workoutId && hit.value.kind === 'work') resolve(hit.value);
-        else hit.continue();
-      };
-    });
-    if (!previous) return [];
-    const same = (await req(store.index('workoutId').getAll(previous.workoutId)))
-      .filter((s) => s.exerciseId === exerciseId && s.kind === 'work');
-    const wanted = same.some((s) => s.itemId === itemId) ? itemId : previous.itemId;
-    return same.filter((s) => s.itemId === wanted).sort(byPosition);
-  });
-}
-
 // Vorschlag für den nächsten Satz: normalerweise der gleiche Satz vom letzten Mal.
 // Wurde heute schon ein anderes Gewicht gewählt, gilt das heutige.
-export function suggestSet({ today, last, item, bodyweight }) {
+export function suggestSet({ today, last, item, startWeight = null }) {
   const n = today.length;
   const previous = today.at(-1);
   const then = last[n] ?? last.at(-1);
@@ -214,5 +200,5 @@ export function suggestSet({ today, last, item, bodyweight }) {
     return { weight: previous.weight, reps: previous.reps };
   }
   if (then) return { weight: then.weight, reps: then.reps };
-  return { weight: bodyweight ? 0 : null, reps: item.repMin };
+  return { weight: startWeight, reps: item.repMin };
 }

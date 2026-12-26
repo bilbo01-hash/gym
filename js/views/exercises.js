@@ -1,7 +1,8 @@
 import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
 import { formatNumber } from '../format.js';
-import { listExercises, saveExercise } from '../store.js';
+import { hasSets, listExercises, saveExercise } from '../store.js';
 import { button, chips, confirmSheet, emptyState, h, header, openSheet, row, safely, stepper, toast } from '../ui.js';
+import { openProgress } from './progress.js';
 import { exerciseThumb, showTechnique, withTechnique } from './technique.js';
 
 const ALL = 'Alle';
@@ -54,7 +55,9 @@ export async function renderExercises(root) {
   const open = safely(async (exercise) => {
     const action = await showTechnique(exercise, exercise.name, (close) => h('div', { class: 'stack' },
       button(exercise.favorite ? 'Kein Favorit mehr' : '★ Als Favorit merken', () => close('favorite')),
-      button('Übung anpassen', () => close('edit'), 'quiet')));
+      button('Übung anpassen', () => close('edit'), 'quiet')),
+    (close) => button('Fortschritt und Rekorde', () => close('progress')));
+    if (action === 'progress') openProgress(exercise.id);
     if (action === 'favorite') {
       await saveExercise({ ...exercise, favorite: !exercise.favorite });
       toast(exercise.favorite ? 'Kein Favorit mehr' : 'Als Favorit gemerkt');
@@ -99,32 +102,52 @@ export function musclePicker(draft, onchange = () => {}) {
   return box;
 }
 
+const TYPES = [
+  ['weight', 'Gewicht und Wiederholungen'], ['bodyweight', 'Körpergewicht, Zusatzgewicht möglich'],
+  ['assisted', 'Mit Unterstützung, weniger Hilfe ist besser'], ['hold', 'Halten auf Zeit'],
+];
+
 // Bei mitgelieferten Übungen stehen Gerät und Muskeln fest. Bei eigenen sind Muskeln freiwillig und zugeklappt.
-function exerciseForm(exercise, onsaved) {
+// locked: Es gibt schon Sätze, dann bleibt die Zählweise, sonst würden sie falsch gelesen.
+function exerciseForm(exercise, onsaved, locked = false) {
   const own = !exercise || exercise.custom;
-  const draft = { name: '', equipment: 'maschine', primary: [], secondary: [], step: 2.5, ...exercise };
+  const draft = { name: '', equipment: 'maschine', type: 'weight', primary: [], secondary: [], step: 2.5, ...exercise };
   const error = h('p', { class: 'field-error', 'aria-live': 'polite' });
   const name = h('input', {
     type: 'text', value: draft.name, maxlength: 60, autocomplete: 'off', enterkeyhint: 'done',
     oninput: () => { draft.name = name.value; error.textContent = ''; },
   });
-  const equipment = h('select', { onchange: () => { draft.equipment = equipment.value; } },
+  const equipment = h('select', { onchange: () => {
+    draft.equipment = equipment.value;
+    if (!locked && ['weight', 'bodyweight'].includes(draft.type)) setType(draft.equipment === 'koerper' ? 'bodyweight' : 'weight');
+  } },
     Object.entries(EQUIPMENT).map(([value, label]) => h('option', { value, selected: value === draft.equipment }, label)));
+  const type = h('select', { disabled: locked, onchange: () => setType(type.value) },
+    TYPES.map(([value, label]) => h('option', { value, selected: value === draft.type }, label)));
+  const step = h('div', { class: 'form' },
+    h('h3', {}, 'Gewichtsstufe für Plus, Minus und Steigerung'),
+    stepper({ label: 'Stufe', value: draft.step, unit: 'kg', step: 0.25, min: 0.25, max: 50, format: formatNumber, onchange: (v) => { draft.step = v; } }));
+  function setType(value) {
+    draft.type = value;
+    type.value = value;
+    step.hidden = value === 'hold';
+  }
+  setType(draft.type);
 
   const muscles = own ? musclePicker(draft) : null;
 
   const save = safely(async () => {
     draft.name = draft.name.trim();
     if (!draft.name) { error.textContent = 'Bitte gib einen Namen ein.'; return; }
-    draft.type = draft.equipment === 'koerper' ? 'bodyweight' : 'weight';
     onsaved(await saveExercise(draft));
   });
 
   return [
     h('label', { class: 'field' }, 'Name', name),
     own && h('label', { class: 'field' }, 'Gerät', equipment),
-    h('h3', {}, 'Plus und Minus ändern das Gewicht um'),
-    stepper({ label: 'Schritt', value: draft.step, unit: 'kg', step: 0.25, min: 0.25, max: 50, format: formatNumber, onchange: (v) => { draft.step = v; } }),
+    own && h('label', { class: 'field' }, 'Gezählt wird', type),
+    own && locked && h('p', { class: 'muted' }, 'Das lässt sich nicht mehr ändern, weil es schon Sätze gibt.'),
+    step,
     own && h('details', { class: 'more' }, h('summary', {}, 'Muskeln angeben (freiwillig)'), muscles),
     error,
     button('Speichern', save, 'primary'),
@@ -136,8 +159,9 @@ const createExercise = () =>
 
 // Fenster zum Umbenennen, Einstellen und Ausblenden. Liefert true, wenn sich etwas geändert hat.
 async function adjustExercise(exercise) {
+  const locked = await hasSets(exercise.id);
   const result = await openSheet('Übung anpassen', (close) => h('div', { class: 'form' },
-    exerciseForm(exercise, close),
+    exerciseForm(exercise, close, locked),
     button(exercise.archived ? 'Wieder einblenden' : 'Übung ausblenden', () => close('toggle'), 'quiet')));
   if (!result) return false;
   if (result !== 'toggle') { toast('Gespeichert'); return true; }

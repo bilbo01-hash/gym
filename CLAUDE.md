@@ -66,12 +66,16 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   (iPhone-Größe, offline). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
 - **Version 1.6.0:** Streak mit Jokern, Jahreskalender, feste Trainingstage und Pausen. Am PC getestet (iPhone-Größe, offline,
   Update von 1.5.0 mitten im Training, Export und Import). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht ausprobiert.
+- **Version 1.7.0:** Steigerungs-Helfer, Fortschrittskurve, Rekorde, Zusammenfassung nach dem Training, eigene Halteübungen und
+  unterstützte Übungen. Am PC getestet (iPhone-Größe, offline, Update von 1.6.0 mitten im Training, Export und Import).
+  Noch nicht veröffentlicht, auf dem iPhone noch nicht geprüft.
 
 ## Offene Punkte
 
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
 - iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
 - iPhone-Test der Streak (1.6.0) steht aus, vor allem: Monate im Jahreskalender treffen, Datumsfelder der Pause.
+- iPhone-Test von 1.7.0 steht aus, vor allem: Frage und Pausentimer zusammen auf dem Bildschirm, seitliches Schieben der Kurve.
 - Ein komplett vergessenes Training lässt sich nicht nachträglich anlegen. Der Tag zählt dann als ausgefallen.
 
 - Bei 8 Übungen ist die Variante eine Annahme (z. B. Beinbeuger liegend). Alternativen stehen in `PLAN-ANIMATIONEN.md`.
@@ -112,6 +116,11 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 | Streak: Trainingstage | Gelten für die ganze App, unabhängig vom aktiven Plan. `weekdays` am Plantag bleibt Hinweis für den Coach und Vorschlag beim Einrichten | Planwechsel ändern die Streak nicht |
 | Streak: Auslegung | Vorholen zählt wie Nachholen. Bei Streak 0 kein Joker-Einsatz. Pausen auch rückwirkend. Training in der Pause zählt | Vom Besitzer bestätigt |
 | Streak: Start | Zählt ab dem Tag der Einrichtung, Ausfälle erst ab dem nächsten Montag (an einem Montag sofort) | Nie rückwirkend rot |
+| Fortschritt: Maßstab | Erst das Gewicht, dann die Wiederholungen. Kein geschätztes Maximalgewicht (1RM), nirgends | Trainingsprinzip des Besitzers: Sätze bis zum Muskelversagen, 6 bis 8 Wiederholungen |
+| Fortschritt: Berechnung | Ziel, Steigerung, Kurve und Rekorde entstehen immer neu aus den Sätzen. Gespeichert wird nur die Antwort `clean` am Satz | Korrigieren und Löschen wirkt sofort |
+| Fortschritt: Stufe | Das vorhandene `step` der Übung gilt für Plus, Minus und Steigerung | Eine Einstellung statt zwei, vom Besitzer bestätigt |
+| Fortschritt: Rückgänge | Neutrale Farbe, kein Rot, kein Minus, keine Rückschritts-Texte | Wunsch des Besitzers |
+| Halten und Unterstützung | Nur als eigene Übung (`type`), mitgeliefert gibt es keine. Mit vorhandenen Sätzen ist `type` gesperrt | Neue mitgelieferte Übungen brauchen Animationen |
 
 ## Projektaufbau
 
@@ -125,6 +134,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/coach-builder.js` Entwurf bauen, prüfen, Kompromisse, Tauschen (ebenfalls reine Berechnung)
 - `js/coach-store.js` Wünsche, Ignorieren, Übernehmen, Rückgängig
 - `js/streak.js` Berechnung von Streak, Jokern und Kalender (reine Berechnung), `js/streak-store.js` Laden, Trainingstage, Pausen, Meldungen
+- `js/progress.js` Berechnung von Ziel, Steigerung, Rekorden und Kurve (reine Berechnung), `js/progress-store.js` Sätze laden, Antwort und Einstellungen speichern
 - `js/media.js` Übungs-ID → Animation, Anleitung, Tipps; `media/` Videos und Vorschaubilder
 - `js/body.js` eigene Körperfigur (SVG) mit Haupt- und Hilfsmuskeln
 - `js/range.js` Teilstücke von Videos für Safari, wird nur von `sw.js` geladen
@@ -132,7 +142,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - `js/timer.js` Pausentimer, Display anlassen, Ton
 - `js/update.js`, `sw.js` Offline-Betrieb und Updates (ein Cache je Version aus `FILES`, dazu `gym-medien` für Videos, der Updates übersteht)
 - `js/ui.js`, `js/format.js` Bausteine und deutsche Formate
-- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause)
+- `js/views/` je Bildschirm eine Datei: `home`, `workout`, `plans`, `exercises`, `history`, `settings`, `technique` (Animation, Vorschaubilder und Fenster „Technik“), `coach` („Plan prüfen“), `create` („Plan erstellen“), `wishes` (Eingabe der Wünsche für beide), `streak` (Karte der Startseite, oberer Teil von „Verlauf“, Monatsansicht, Trainingstage, Pause), `progress` (Übersicht „Fortschritt“, Kurve, Zusammenfassung, Texte zum Ziel)
 - `tests/` Logiktests, `tools/` Testserver, Offline-Prüfung, Symbole und kleine Vorschaubilder, `icons/` App-Symbole
 - `PLAN-ANIMATIONEN.md` Quellen, Lizenzen und Zuordnungsliste der Animationen
 
@@ -141,15 +151,16 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
 
 - `exercises`: `id`, `name`, `equipment`, `primary[]` und `secondary[]` (Haupt- und Hilfsmuskeln),
-  `type` (weight/bodyweight), `step` (Gewichtsschritt), `custom`, `archived`, freiwillig `favorite`
+  `type` (weight/bodyweight, bei eigenen auch assisted/hold), `step` (Gewichtsschritt), `custom`, `archived`, freiwillig `favorite`
 - `plans`: `id`, `name`, `active`, `sessionsPerWeek`, `days[]` mit `items[]`
   (`id`, `exerciseId`, `sets`, `repMin`, `repMax`, `restSec`), je Tag freiwillig `weekdays[]` (1 = Montag bis 7 = Sonntag)
 - `goals`: unbenutzt seit 1.6.0. Alte Einträge bleiben liegen, der Store wird nie gelöscht
 - `workouts`: `status` (active/done), `startedAt`, `finishedAt`, `localDate`, `planId`, `planName`, `dayId`, `dayName`,
   `items[]` (Kopie des Plantags mit Übungsnamen), `currentItem`. Nie zwei aktive Trainings gleichzeitig.
 - `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
-  `targetRepMin`, `targetRepMax`, `completedAt`
-- `meta`: Schlüssel und Wert: `settings`, `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
+  `targetRepMin`, `targetRepMax`, `completedAt`, freiwillig `clean` (true sauber, false unsauber, fehlt = nicht beantwortet).
+  Bei `hold` stehen in `reps`, `repMin` und `repMax` Sekunden, bei `assisted` ist `weight` die Hilfe in kg
+- `meta`: Schlüssel und Wert: `settings` (`sound`, `progress` mit `raiseWhen` any/all und `recordReps`), `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
   `streak` (`start`, `schedules[]` mit `validFrom` und `weekdays[]`, `pauses[]` mit `id`, `from`, `to`), `streakTold` (bestätigte Meldungen),
   `coachUndo` (bleibt wie `timer` und `lastExportAt` auf dem Gerät, steht nicht in der Exportdatei)
 - Dazu `createdAt` und `updatedAt`, wo sinnvoll. Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
@@ -185,8 +196,18 @@ Teil B („Plan erstellen“) ist gebaut, erreichbar über den Tab „Pläne“:
 - Neue Trainingstage gelten ab dem nächsten Montag, am Tag der Einrichtung lassen sie sich noch berichtigen.
 - Gerechnet wird mit Datumstexten in UTC-Tagen, nie mit Stunden. Eine Änderung dieser Regeln ändert auch die Vergangenheit.
 
+## Fortschritt
+
+Alles in `js/progress.js`, gemessen am besten Satz eines Trainings (schwerster, dann meiste Wiederholungen):
+- `nextTarget` liefert das Ziel: `first`, `more` (eine Wiederholung mehr), `clean` (Obergrenze noch einmal sauber), `same` (Steigerung vorgemerkt,
+  gilt erst ab Montag) oder `raise` (neues Gewicht). `target.stuck` steht für zwei Trainings in Folge unter der Untergrenze nach einer Steigerung.
+- Nur Sätze mit dem schwersten Gewicht des Trainings und `clean: true` lösen eine Steigerung aus. Maßgeblich ist die letzte Woche mit dieser Übung.
+- Jeder Wiederholungsbereich steigert für sich (`sessionsFor`), Rekorde und Kurve gelten über alle Bereiche.
+- `findRecords` geht alle Sätze der Reihe nach durch. Das erste Training ist der Startwert, Gleichstand ist kein Rekord. Ein Gewichtsrekord braucht
+  mindestens `recordReps` Wiederholungen (Standard 5), ohne Gewicht gibt es keine Untergrenze.
+- Es gibt nur Arbeitssätze (`kind: 'work'`). Kommen Aufwärmsätze dazu, brauchen sie ein anderes `kind`, dann zählen sie hier nicht.
+
 ## Später (noch nicht bauen)
 
 Coach: Auswertung der echten Trainings (`countSets` in `js/coach.js` ist dafür vorbereitet) und Export des Plans als Text für eine KI.
 
-Fortschrittskurven und Bestwerte, Hinweis zur Gewichtssteigerung.

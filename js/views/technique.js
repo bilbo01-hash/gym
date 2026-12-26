@@ -98,14 +98,15 @@ const muscleList = (title, ids, kind) => ids.length > 0 && h('div', {},
   h('h3', { class: `muscle-title ${kind}` }, title),
   h('p', {}, ids.map((id) => MUSCLES[id]?.name ?? id).join(', ')));
 
-// footer(close) liefert auf Wunsch weitere Tasten am Ende.
-export function showTechnique(exercise, name = exercise.name, footer = () => null) {
+// footer(close) und lead(close) liefern auf Wunsch weitere Tasten am Ende und gleich unter der Animation.
+export function showTechnique(exercise, name = exercise.name, footer = () => null, lead = () => null) {
   const media = mediaFor(exercise?.id);
   const { primary = [], secondary = [] } = exercise ?? {};
   // Sonst holt iOS beim Schließen die Tastatur zurück und verschiebt die Liste.
   if (document.activeElement?.matches('input')) document.activeElement.blur();
   return openSheet(name, (close) => [
     media && animation(exercise),
+    lead(close),
     h('section', { class: 'muscles' },
       bodyFigure(exercise),
       h('div', { class: 'muscle-lists' },

@@ -45,7 +45,7 @@ export async function renderHome(root) {
             bodyFigure(dayMuscles(next.items, exercises))),
           h('ul', { class: 'preview' }, next.items.map((item) => h('li', {},
             h('span', {}, exercises.get(item.exerciseId)?.name ?? 'Unbekannte Übung'),
-            h('span', { class: 'muted' }, `${item.sets} × ${formatRange(item)}`)))),
+            h('span', { class: 'muted' }, `${item.sets} × ${formatRange(item, exercises.get(item.exerciseId))}`)))),
           button('Training starten', start(next), 'primary big')),
         usable.days.length > 1 ? h('h2', {}, 'Oder etwas anderes') : '',
         h('div', { class: 'cards' }, usable.days.filter((d) => d !== next).map((day) =>

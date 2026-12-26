@@ -171,7 +171,7 @@ export function applyChange(plan, change) {
 
 // Übungen, die der Coach vorschlagen darf
 export const usable = (exercises, wishes) => [...exercises.values()].filter((e) =>
-  e.primary.length && !e.archived && !wishes.excluded.includes(e.id) && wishes.equipment.includes(e.equipment));
+  e.type !== 'hold' && e.primary.length && !e.archived && !wishes.excluded.includes(e.id) && wishes.equipment.includes(e.equipment));
 
 function changesFor(problem, plan, exercises, wishes, result) {
   const pool = usable(exercises, wishes);

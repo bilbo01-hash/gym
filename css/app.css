@@ -335,6 +335,41 @@ body:has(#timer:not([hidden])) .page > .stage { height: clamp(110px, 16dvh, 160p
 .day[aria-pressed="true"] { background: var(--control); }
 .day-detail { display: flex; flex-direction: column; gap: 4px; min-height: 120px; padding-top: 12px; border-top: 1px solid var(--line); }
 
+/* Ziel, Rekorde, Fortschritt */
+.goal { color: var(--green); font-weight: 600; font-size: 15px; }
+.clean-question { display: flex; align-items: center; gap: 8px; }
+.clean-question p { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; line-height: 1.3; }
+.clean-question .btn { width: auto; min-width: 64px; }
+.record-star, .record-name { color: var(--yellow); }
+.record-name { font-size: 13px; }
+.raise-mark { color: var(--green); }
+.record-value { color: var(--text); font-weight: 600; }
+.summary { display: flex; flex-direction: column; gap: 10px; }
+.summary li { display: flex; gap: 10px; }
+.summary li > span:last-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.progress-box { display: flex; flex-direction: column; gap: 14px; }
+.progress-text { font-size: 19px; line-height: 1.35; font-weight: 600; text-wrap: pretty; }
+.chart-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 8px; border-radius: 20px; background: var(--raised); overflow: hidden; }
+.chart-card > .muted { padding: 0 14px; font-size: 13px; }
+.chart { overflow-x: auto; scrollbar-width: none; }
+.chart::-webkit-scrollbar { display: none; }
+.plot { position: relative; display: flex; width: max-content; min-width: 100%; height: 230px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plot path { fill: none; stroke: var(--green); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.column { position: relative; flex: 1 0 46px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.column[aria-pressed="true"] { background: rgb(255 255 255 / .08); }
+.point { position: absolute; left: 0; right: 0; height: 0; }
+.point-dot { position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; margin-left: -6px; border: 2px solid var(--raised); border-radius: 50%; background: var(--green); }
+.point-reps { position: absolute; left: 0; right: 0; bottom: 9px; font-size: 17px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.point-reps .record-star { display: block; font-size: 13px; }
+.point-load { position: absolute; left: -6px; right: -6px; top: 11px; font-size: 12px; line-height: 1.2; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.point-load.up { color: var(--green); font-weight: 650; }
+.column-date { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 11px; color: var(--muted); }
+.plain-sets li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; }
+.records li { display: flex; flex-direction: column; padding: 8px 0; }
+.records li + li { border-top: 1px solid var(--line); }
+.row-group h2 { flex: 1; min-width: 0; }
+
 /* Pausenleiste */
 #timer { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px var(--edge); overflow: hidden; background: #18261c; }
 .timer-progress { position: absolute; inset: 0; background: #24402c; transform-origin: left; }

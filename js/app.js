@@ -10,6 +10,7 @@ import { renderExercises } from './views/exercises.js';
 import { renderHistory, renderHistoryEntry } from './views/history.js';
 import { renderHome } from './views/home.js';
 import { renderDay, renderPlan, renderPlans } from './views/plans.js';
+import { renderExerciseProgress, renderProgress } from './views/progress.js';
 import { renderSettings } from './views/settings.js';
 import { renderWorkout } from './views/workout.js';
 
@@ -31,11 +32,12 @@ const ROUTES = {
   coach: [undefined, renderCoach],
   erstellen: [renderCreate],
   verlauf: [renderHistory, renderHistoryEntry],
+  fortschritt: [renderProgress, renderExerciseProgress],
   uebungen: [renderExercises],
   einstellungen: [renderSettings],
 };
 
-const PARENT = { coach: 'plaene', erstellen: 'plaene' }; // gehört zu diesem Tab
+const PARENT = { coach: 'plaene', erstellen: 'plaene', fortschritt: 'verlauf' }; // gehört zu diesem Tab
 
 let cleanup = null;
 let navigation = 0;

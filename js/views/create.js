@@ -3,7 +3,7 @@ import { analyse } from '../coach.js';
 import { buildDraft, draftPlan, judge, similarTo, swapInDraft } from '../coach-builder.js';
 import { getWishes, saveWishes } from '../coach-store.js';
 import { formatTarget } from '../format.js';
-import { addPlan, exerciseMap, newId } from '../store.js';
+import { addPlan, exerciseMap, newId, swapItem } from '../store.js';
 import { askText, button, emptyState, h, header, openSheet, row, safely, toast } from '../ui.js';
 import { areaRows, dayRow, ratioRow } from './coach.js';
 import { pickExercise } from './exercises.js';
@@ -82,7 +82,9 @@ function showDraft(root, exercises) {
       return;
     }
     exercises.set(picked.id, picked); // könnte gerade erst angelegt worden sein
-    const next = swapInDraft(draft, item.id, picked.id);
+    const swapped = swapInDraft(draft, item.id, picked.id);
+    const fit = (i) => (i.id === item.id ? swapItem(item, exercises.get(item.exerciseId), picked) : i);
+    const next = { ...swapped, days: swapped.days.map((d) => ({ ...d, items: d.items.map(fit) })) };
     // Kompromisse bauen den Entwurf neu, das würde den Tausch verwerfen. Deshalb danach keine mehr anbieten.
     open = { draft: next, wishes, verdict: judge(next, wishes, exercises, { compromises: false }) };
     redraw();
@@ -112,7 +114,7 @@ function showDraft(root, exercises) {
       dayRow(result.days.find((d) => d.id === day.id), exercises, wishes),
       day.items.map((item) => {
         const exercise = exercises.get(item.exerciseId);
-        return withTechnique(exercise, exercise.name, row(exercise.name, formatTarget(item), swap(item),
+        return withTechnique(exercise, exercise.name, row(exercise.name, formatTarget(item, exercise), swap(item),
           { trailing: h('span', { class: 'row-action' }, 'Tauschen'), label: `${exercise.name} tauschen` }));
       })),
   ];
