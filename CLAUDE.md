@@ -45,7 +45,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Auf localhost ist der Service Worker aus, damit man immer den neuesten Code sieht. Mit `?sw=1` einschalten.
   Der eingebaute Browser der Claude-App ist dafür ungeeignet, dafür gibt es das Skript.
 
-## Stand (26.12.2026)
+## Stand (28.12.2026)
 
 - Version 1.0.0 war die erste veröffentlichte Version: Pläne, Training mit einzeln gespeicherten Sätzen,
   Pausentimer, Verlauf, 51 Übungen und eigene, Export und Import, Offline-Betrieb, Updates.
@@ -83,7 +83,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.11.0:** Pläne löschen per Wischen von rechts nach links, mit Rückfrage. Am PC mit nachgestellter Berührung getestet,
   auch offline und als Update von 1.10.0 mitten im Training. Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.12.0:** 132 neue Übungen, jetzt 183 (Liste in `PLAN-ANIMATIONEN.md`). Texte der neuen selbst geschrieben. Suche kennt englische und andere Namen.
-  Coach bevorzugt Grundübungen. Am PC getestet (iPhone-Größe, offline, Update von 1.11.0 mitten im Training). Vom Besitzer auf dem iPhone noch nicht getestet.
+  Coach bevorzugt Grundübungen. Am PC getestet (iPhone-Größe, offline, Update von 1.11.0 mitten im Training). Veröffentlicht am 28.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
