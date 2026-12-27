@@ -4,7 +4,7 @@ Trainings-App als PWA für das iPhone. Komplett auf Deutsch, offline, ohne Login
 Der Besitzer programmiert kaum: technische Entscheidungen selbst treffen und kurz auf Deutsch erklären.
 Dieses Repository ist öffentlich. Keine persönlichen Angaben und keine Trainingsdaten hineinschreiben.
 
-Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und Zuordnungen stehen in
+Animationen und Muskeln sind für alle 183 Übungen gebaut. Quellen, Lizenzen und Zuordnungen stehen in
 [PLAN-ANIMATIONEN.md](PLAN-ANIMATIONEN.md). Vor Änderungen an `js/media.js` oder `media/` dort nachlesen.
 
 ## Feste Regeln
@@ -17,6 +17,7 @@ Animationen und Muskeln sind für alle 51 Übungen gebaut. Quellen, Lizenzen und
 2. **Jeder Satz ist ein eigener Datensatz** und wird sofort gespeichert. Erfolg erst zeigen, wenn die Datenbank bestätigt hat.
 3. **Übungs-IDs im Katalog nie ändern oder wiederverwenden.** Neue Übungen anhängen und `CATALOG_VERSION` erhöhen.
    Jede neue Übung braucht auch einen Eintrag in `js/media.js` und eine Bewegungsart in `js/coach-rules.js` (beides wird von `tests/` geprüft).
+   Dazu Suchbegriffe in `js/search.js` und eine Einstufung in `js/coach-rules.js` (Grundübung, `LESS_COMMON` oder `ON_REQUEST`), auch das prüfen die Tests.
 4. Trainings enthalten eine Kopie des Plantags. Planänderungen ändern den Verlauf nie.
 5. Oberfläche: große Tasten (mindestens 44 px, wichtige 52 px und mehr), wichtige Aktionen unten, dunkel, wenig Tippen.
 6. Texte immer über `h()` einsetzen, nie Nutzertext als HTML.
@@ -81,6 +82,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   (iPhone-Größe, offline, Update von 1.9.0 mitten im Training). Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.11.0:** Pläne löschen per Wischen von rechts nach links, mit Rückfrage. Am PC mit nachgestellter Berührung getestet,
   auch offline und als Update von 1.10.0 mitten im Training. Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.12.0:** 132 neue Übungen, jetzt 183 (Liste in `PLAN-ANIMATIONEN.md`). Texte der neuen selbst geschrieben. Suche kennt englische und andere Namen.
+  Coach bevorzugt Grundübungen. Am PC getestet (iPhone-Größe, offline, Update von 1.11.0 mitten im Training). Vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
@@ -103,6 +106,8 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 
 ## Offene Punkte
 
+- iPhone-Test von 1.12.0 steht aus, vor allem: Das Update lädt einmalig rund 8 MB Animationen, flüssiges Scrollen der langen Liste.
+- Der Besitzer wollte eine Liste „MIR FEHLEN“ schicken, sie kam nicht mit an. Übungen daraus ohne passende Animation: Ersatzbild oder Platzhalter, nie eine fremde Animation.
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
 - iPhone-Test von „Plan prüfen“ (1.4.0) und „Plan erstellen“ (1.5.0) steht aus.
 - iPhone-Test der Streak (1.6.0) steht aus, vor allem: Monate im Jahreskalender treffen, Datumsfelder der Pause.
@@ -156,7 +161,11 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 | Fortschritt: Berechnung | Ziel, Steigerung, Kurve und Rekorde entstehen immer neu aus den Sätzen. Gespeichert wird nur die Antwort `clean` am Satz | Korrigieren und Löschen wirkt sofort |
 | Fortschritt: Stufe | Das vorhandene `step` der Übung gilt für Plus, Minus und Steigerung | Eine Einstellung statt zwei, vom Besitzer bestätigt |
 | Fortschritt: Rückgänge | Neutrale Farbe, kein Rot, kein Minus, keine Rückschritts-Texte | Wunsch des Besitzers |
-| Halten und Unterstützung | Nur als eigene Übung (`type`), mitgeliefert gibt es keine. Mit vorhandenen Sätzen ist `type` gesperrt | Neue mitgelieferte Übungen brauchen Animationen |
+| Halten und Unterstützung | Mitgeliefert: `plank`, `side_plank` (Halten) und `klimmzuege_band` (Unterstützung). Sonst als eigene Übung. Mit vorhandenen Sätzen ist `type` gesperrt | Sonst würden alte Sätze falsch gelesen |
+| Farmer’s Walk | Gewicht, dazu Schritte als Wiederholungen | Die App kennt keine Strecken |
+| Kettlebell, Band, Scheibe, Bauchroller | Gerät „Sonstiges“, Multipresse ist „Maschine“ | Keine neuen Geräte, gespeicherte Wünsche des Coachs bleiben gültig |
+| Coach: neue Übungen | `LESS_COMMON` nur mit klarem Vorteil, `ON_REQUEST` (Seltenes, alle weiteren Arten von Bankdrücken) nur als Favorit oder von Hand | Wunsch des Besitzers: Grundübungen zuerst |
+| Suche | Andere Namen stehen im Programm (`js/search.js`), nicht in der Datenbank. Treffer im Namen zuerst | Keine Migration, auch umbenannte Übungen werden gefunden |
 
 ## Projektaufbau
 
@@ -165,6 +174,7 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 - `js/db.js` Datenbank, Migrationen, automatische Sicherungen
 - `js/store.js` Fachlogik (Pläne, Trainings, Sätze, Vorschläge)
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
+- `js/search.js` Suche mit englischen und anderen Namen
 - `js/coach-rules.js` alle Regeln, Grenzwerte, Muskelgruppen, Bewegungsarten und Standardwünsche des Coachs
 - `js/coach.js` Berechnung: prüfen, Vorschläge suchen und vergleichen, Texte dazu (ohne Datenbank und Oberfläche)
 - `js/coach-builder.js` Entwurf bauen, prüfen, Kompromisse, Tauschen (ebenfalls reine Berechnung)

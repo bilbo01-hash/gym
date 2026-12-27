@@ -1,7 +1,7 @@
 // Coach Teil B: baut aus Wünschen einen Planentwurf. Rechnet nur, speichert nichts und kennt keine Oberfläche.
 // Gerüste und Punkte stehen in coach-rules.js, geprüft wird jeder Entwurf mit coach.js.
 import { analyse, areaName, loadOf, minutesOf, usable } from './coach.js';
-import { AREAS, BUILD, FRAMES, isCompound, LIMITS, movementOf, MOVEMENTS, SUGGESTIONS } from './coach-rules.js';
+import { AREAS, BUILD, FRAMES, isCompound, LESS_COMMON, LIMITS, movementOf, MOVEMENTS, SUGGESTIONS } from './coach-rules.js';
 import { formatDuration, plural } from './format.js';
 
 const EPS = 1e-6;
@@ -45,6 +45,7 @@ function quality(days, exercises, wishes) {
   for (const { exerciseId, sets } of days.flatMap((d) => d.items)) {
     const { favorite } = exercises.get(exerciseId);
     if (favorite && !used.has(exerciseId)) points += BUILD.favorite;
+    if (!favorite && LESS_COMMON.has(exerciseId)) points -= BUILD.lessCommonCost;
     if (isDemanding(exercises.get(exerciseId))) points -= BUILD.demandingCost;
     if (used.has(exerciseId)) points -= BUILD.repeated;
     else if (movements.has(movementOf(exerciseId))) points -= BUILD.sameMovement;

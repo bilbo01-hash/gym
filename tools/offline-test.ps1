@@ -28,6 +28,8 @@ try {
   $state="const r=await navigator.serviceWorker.getRegistration();const d=await import('./js/db.js');return [self.APP_VERSION,location.hash,r?.active?.state,r?.waiting?.state??null,await caches.keys(),(await d.getAll('sets')).length,document.querySelector('h1,h2')?.textContent]"
   $video="await w(1200);const v=document.querySelector('.stage video');const a=v.currentTime;await w(400);return [v.paused,v.currentTime!==a,v.videoWidth,v.error?.message??null,(await (await caches.open('gym-medien')).keys()).length]"
   Go "$base/?sw=1"
+  # Erst weiter, wenn alle Dateien und Animationen gespeichert sind, sonst waere der Offline-Test zu frueh dran.
+  foreach($i in 1..120){ if((Js "" "return !!(await navigator.serviceWorker.getRegistration())?.active") -match "true"){break}; Start-Sleep -Milliseconds 500 }
   Js '1 installiert' $state
   Js '2 Training, 1 Satz' "await tap('Training starten');const i=document.querySelector('.step-value input');i.value='50';i.dispatchEvent(new Event('input'));await tap('Satz 1 speichern');return document.querySelector('.set-bars').innerText.slice(0,30)"
   Stop-Process -Id $srv.Id; Start-Sleep -Milliseconds 400

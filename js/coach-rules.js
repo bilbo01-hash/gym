@@ -91,7 +91,7 @@ export const SUGGESTIONS = {
   // Bis zu diesem Rang darf ein Vorschlag nie ein Problem auslösen oder verschlimmern, egal was er sonst verbessert.
   protectedRank: 5,
   // Je größer der Eingriff, desto mehr muss er bringen.
-  cost: { sets: 1, add: 3, swap: 4, remove: 6, repeated: 1, favorite: -2 },
+  cost: { sets: 1, add: 3, swap: 4, remove: 6, repeated: 1, lessCommon: 1.5, favorite: -2 },
   themedDayFrom: 3, // ab so vielen Übungen gilt ein Tag als reiner Bein- oder Oberkörpertag
   undoSteps: 10,
 };
@@ -119,33 +119,68 @@ export const DEFAULT_WISHES = {
 // compound: Mehrgelenksübung, kommt im Tag vor den kleinen.
 const movement = (name, compound, ids) => ({ name, compound, ids });
 export const MOVEMENTS = {
-  druecken_flach: movement('Drücken nach vorne', true, ['brustpresse', 'bankdruecken_kh', 'bankdruecken', 'liegestuetze']),
-  druecken_schraeg: movement('Schrägdrücken', true, ['schraegdruecken_maschine', 'schraegbankdruecken', 'schraegbankdruecken_kh']),
-  dips: movement('Dips', true, ['dips']),
-  fliegende: movement('Fliegende', false, ['butterfly', 'fliegende_kabel']),
-  zug_oben: movement('Ziehen von oben', true, ['latzug', 'latzug_eng', 'klimmzuege']),
-  rudern: movement('Rudern', true, ['rudern_kabel', 'rudern_maschine', 'rudern_langhantel', 'rudern_kh']),
-  ueberzuege: movement('Überzüge', false, ['ueberzuege_kabel']),
-  rueckenstrecken: movement('Rückenstrecken', false, ['rueckenstrecker']),
-  hueftbeuge: movement('Kreuzheben', true, ['rumaenisches_kreuzheben', 'kreuzheben']),
-  druecken_kopf: movement('Schulterdrücken', true, ['schulterdruecken_kh', 'schulterdruecken_maschine', 'schulterdruecken_langhantel']),
-  seitheben: movement('Seitheben', false, ['seitheben', 'seitheben_kabel']),
-  reverse: movement('Hintere Schulter', false, ['butterfly_reverse', 'face_pulls']),
-  shrugs: movement('Schulterheben', false, ['shrugs']),
-  curls: movement('Bizepscurls', false, ['curls_kh', 'curls_sz', 'curls_kabel']),
-  hammercurls: movement('Hammercurls', false, ['hammercurls']),
-  trizeps_unten: movement('Trizepsdrücken', false, ['trizepsdruecken']),
-  trizeps_oben: movement('Trizepsstrecken', false, ['trizeps_ueberkopf', 'french_press']),
-  kniebeuge: movement('Kniebeuge und Beinpresse', true, ['beinpresse', 'kniebeuge', 'hackenschmidt']),
-  einbeinig: movement('Einbeinige Kniebeuge', true, ['bulgarian_split_squat', 'ausfallschritte']),
-  hueftstrecken: movement('Hüftstrecken', true, ['hip_thrust']),
+  druecken_flach: movement('Drücken nach vorne', true, ['brustpresse', 'bankdruecken_kh', 'bankdruecken', 'liegestuetze',
+    'negativ_bankdruecken', 'bankdruecken_breit', 'bankdruecken_multipresse', 'negativ_bankdruecken_kh', 'bankdruecken_kh_neutral', 'brustpresse_scheiben', 'brustdruecken_kabel', 'liegestuetze_erhoeht', 'liegestuetze_fuesse_erhoeht', 'liegestuetze_breit']),
+  druecken_schraeg: movement('Schrägdrücken', true, ['schraegdruecken_maschine', 'schraegbankdruecken', 'schraegbankdruecken_kh',
+    'schraegbankdruecken_multipresse', 'schraegbankdruecken_kh_neutral']),
+  dips: movement('Dips', true, ['dips',
+    'dips_trizeps', 'dips_bank']),
+  fliegende: movement('Fliegende', false, ['butterfly', 'fliegende_kabel',
+    'fliegende_kh', 'fliegende_schraeg_kh', 'fliegende_negativ_kh', 'fliegende_kabel_unten']),
+  zug_oben: movement('Ziehen von oben', true, ['latzug', 'latzug_eng', 'klimmzuege',
+    'latzug_eng_stange', 'latzug_untergriff', 'klimmzuege_untergriff', 'klimmzuege_v_griff', 'klimmzuege_band']),
+  rudern: movement('Rudern', true, ['rudern_kabel', 'rudern_maschine', 'rudern_langhantel', 'rudern_kh',
+    'rudern_umgekehrt', 'rudern_kh_vorgebeugt', 'rudern_kh_schraegbank', 'rudern_langhantel_untergriff', 'rudern_multipresse', 'rudern_t_bar', 'rudern_t_bar_polster', 'rudern_hoch_maschine']),
+  ueberzuege: movement('Überzüge', false, ['ueberzuege_kabel',
+    'ueberzuege_langhantel', 'ueberzuege_kh']),
+  rueckenstrecken: movement('Rückenstrecken', false, ['rueckenstrecker',
+    'superman']),
+  hueftbeuge: movement('Kreuzheben', true, ['rumaenisches_kreuzheben', 'kreuzheben',
+    'rack_pulls', 'kreuzheben_trap_bar', 'kreuzheben_kabel', 'kreuzheben_sumo', 'kreuzheben_gestreckt', 'kreuzheben_gestreckt_kh', 'kreuzheben_einbeinig', 'good_mornings', 'kettlebell_swing', 'cable_pull_through']),
+  druecken_kopf: movement('Schulterdrücken', true, ['schulterdruecken_kh', 'schulterdruecken_maschine', 'schulterdruecken_langhantel',
+    'schulterdruecken_langhantel_stehend', 'push_press', 'schulterdruecken_kh_stehend', 'arnold_press', 'schulterdruecken_multipresse', 'schulterdruecken_kabel', 'schulterdruecken_kettlebell']),
+  seitheben: movement('Seitheben', false, ['seitheben', 'seitheben_kabel',
+    'seitheben_sitzend']),
+  reverse: movement('Hintere Schulter', false, ['butterfly_reverse', 'face_pulls',
+    'seitheben_vorgebeugt', 'reverse_flys_schraegbank', 'reverse_flys_kabel', 'band_pull_aparts']),
+  shrugs: movement('Schulterheben', false, ['shrugs',
+    'shrugs_langhantel']),
+  curls: movement('Bizepscurls', false, ['curls_kh', 'curls_sz', 'curls_kabel',
+    'curls_langhantel', 'drag_curls', 'scottcurls', 'scottcurls_maschine', 'curls_kh_abwechselnd', 'curls_kh_sitzend', 'curls_kh_schraegbank', 'konzentrationscurls', 'zottman_curls']),
+  hammercurls: movement('Hammercurls', false, ['hammercurls',
+    'hammercurls_quer', 'hammercurls_schraegbank', 'hammercurls_seil']),
+  trizeps_unten: movement('Trizepsdrücken', false, ['trizepsdruecken',
+    'trizepsdruecken_seil', 'trizepsdruecken_untergriff', 'trizeps_kickbacks']),
+  trizeps_oben: movement('Trizepsstrecken', false, ['trizeps_ueberkopf', 'french_press',
+    'trizepsmaschine', 'french_press_sz', 'trizeps_ueberkopf_kh']),
+  kniebeuge: movement('Kniebeuge und Beinpresse', true, ['beinpresse', 'kniebeuge', 'hackenschmidt',
+    'frontkniebeuge', 'kniebeuge_box', 'kniebeuge_ueberkopf', 'kniebeuge_zercher', 'kniebeuge_multipresse', 'kniebeuge_kh', 'goblet_squat', 'sumo_kniebeuge_kh', 'kniebeuge_koerpergewicht']),
+  einbeinig: movement('Einbeinige Kniebeuge', true, ['bulgarian_split_squat', 'ausfallschritte',
+    'ausfallschritte_langhantel', 'ausfallschritte_gehend_langhantel', 'ausfallschritte_gehend', 'ausfallschritte_rueckwaerts', 'bulgarian_split_squat_multipresse', 'step_ups_langhantel', 'step_ups_kh']),
+  hueftstrecken: movement('Hüftstrecken', true, ['hip_thrust',
+    'glute_bridge_langhantel', 'glute_bridge', 'glute_bridge_einbeinig']),
   beinstrecken: movement('Beinstrecken', false, ['beinstrecker']),
-  beinbeugen: movement('Beinbeugen', false, ['beinbeuger']),
+  beinbeugen: movement('Beinbeugen', false, ['beinbeuger',
+    'beinbeuger_sitzend']),
   beine_zu: movement('Beine zusammendrücken', false, ['adduktoren']),
   beine_auf: movement('Beine auseinanderdrücken', false, ['abduktoren']),
-  wadenheben: movement('Wadenheben', false, ['wadenheben_stehend', 'wadenheben_sitzend']),
-  crunch: movement('Crunches', false, ['crunch_kabel', 'crunch_maschine']),
-  beinheben: movement('Beinheben', false, ['beinheben']),
+  wadenheben: movement('Wadenheben', false, ['wadenheben_stehend', 'wadenheben_sitzend',
+    'wadenheben_beinpresse', 'wadenheben_kh']),
+  crunch: movement('Crunches', false, ['crunch_kabel', 'crunch_maschine',
+    'crunches', 'sit_ups', 'crunches_zehen']),
+  beinheben: movement('Beinheben', false, ['beinheben',
+    'reverse_crunches', 'klappmesser', 'beinheben_liegend', 'beinheben_stuetz']),
+  frontheben: movement('Frontheben', false, ['frontheben_kh', 'frontheben_kh_abwechselnd', 'frontheben_kabel', 'frontheben_scheibe']),
+  aufrechtes_rudern: movement('Aufrechtes Rudern', false, ['aufrechtes_rudern_langhantel', 'aufrechtes_rudern_kh']),
+  reverse_curls: movement('Reverse Curls', false, ['reverse_curls']),
+  tragen: movement('Tragen', true, ['farmers_walk']),
+  druecken_eng: movement('Enges Drücken', true, ['bankdruecken_eng', 'bodendruecken_kh', 'liegestuetze_eng']),
+  spruenge: movement('Sprünge', true, ['sprungkniebeuge', 'ausfallschritt_spruenge', 'sternspruenge', 'mountain_climbers']),
+  thruster: movement('Thruster', true, ['thruster_kettlebell']),
+  gesaess_kickback: movement('Kickbacks', false, ['glute_kickbacks']),
+  bauch_drehen: movement('Bauch mit Drehung', false, ['fahrrad_crunches', 'crunches_diagonal', 'russian_twists', 'pallof_press', 'holzhacker_kabel']),
+  bauch_seite: movement('Seitlicher Bauch', false, ['fersenberuehrungen', 'side_plank', 'seitbeugen_kh']),
+  bauch_halten: movement('Rumpf stabil halten', false, ['plank', 'dead_bug', 'bauchroller']),
 };
 
 const movementOfExercise = new Map(Object.entries(MOVEMENTS).flatMap(([id, m]) => m.ids.map((e) => [e, id])));
@@ -153,6 +188,45 @@ const movementOfExercise = new Map(Object.entries(MOVEMENTS).flatMap(([id, m]) =
 // Eigene Übungen haben keine Bewegungsart. Sie gelten nur dann als gleich, wenn es dieselbe Übung ist.
 export const movementOf = (exerciseId) => movementOfExercise.get(exerciseId) ?? exerciseId;
 export const isCompound = (exerciseId) => MOVEMENTS[movementOf(exerciseId)]?.compound ?? false;
+
+// ---- Verbreitete und seltene Übungen ----
+
+// Was hier nicht steht, sind die Grundübungen. Sie schlägt der Coach zuerst vor.
+// Verbreitete Varianten: Der Coach nimmt sie nur, wenn sie klar mehr bringen als eine Grundübung.
+export const LESS_COMMON = new Set([
+  'fliegende_kh', 'fliegende_schraeg_kh', 'brustpresse_scheiben', 'fliegende_kabel_unten', 'latzug_untergriff',
+  'rudern_kh_schraegbank', 'rudern_t_bar', 'rudern_t_bar_polster', 'rudern_hoch_maschine', 'shrugs_langhantel',
+  'schulterdruecken_kh_stehend', 'arnold_press', 'schulterdruecken_multipresse', 'frontheben_kh',
+  'seitheben_sitzend', 'reverse_flys_schraegbank', 'reverse_flys_kabel', 'curls_langhantel', 'scottcurls',
+  'scottcurls_maschine', 'curls_kh_sitzend', 'curls_kh_schraegbank', 'hammercurls_seil', 'trizepsdruecken_seil',
+  'trizepsmaschine', 'french_press_sz', 'trizeps_ueberkopf_kh', 'frontkniebeuge', 'kniebeuge_multipresse',
+  'goblet_squat', 'ausfallschritte_rueckwaerts', 'kreuzheben_gestreckt_kh', 'beinbeuger_sitzend',
+  'glute_bridge_langhantel', 'wadenheben_beinpresse', 'wadenheben_kh', 'crunches', 'reverse_crunches',
+  'beinheben_liegend', 'beinheben_stuetz',
+]);
+
+// Seltene Übungen, schwierige Techniken und alle zusätzlichen Arten von Bankdrücken: nur als Favorit oder von Hand.
+export const ON_REQUEST = new Set([
+  'negativ_bankdruecken', 'bankdruecken_breit', 'bankdruecken_multipresse', 'schraegbankdruecken_multipresse',
+  'negativ_bankdruecken_kh', 'bankdruecken_kh_neutral', 'schraegbankdruecken_kh_neutral', 'fliegende_negativ_kh',
+  'brustdruecken_kabel', 'liegestuetze_erhoeht', 'liegestuetze_fuesse_erhoeht', 'liegestuetze_breit',
+  'latzug_eng_stange', 'klimmzuege_untergriff', 'klimmzuege_v_griff', 'klimmzuege_band', 'rudern_umgekehrt',
+  'rudern_kh_vorgebeugt', 'rudern_langhantel_untergriff', 'rudern_multipresse', 'ueberzuege_langhantel',
+  'ueberzuege_kh', 'rack_pulls', 'superman', 'schulterdruecken_langhantel_stehend', 'push_press',
+  'schulterdruecken_kabel', 'schulterdruecken_kettlebell', 'frontheben_kh_abwechselnd', 'frontheben_kabel',
+  'frontheben_scheibe', 'aufrechtes_rudern_langhantel', 'aufrechtes_rudern_kh', 'seitheben_vorgebeugt',
+  'band_pull_aparts', 'drag_curls', 'reverse_curls', 'curls_kh_abwechselnd', 'konzentrationscurls', 'zottman_curls',
+  'hammercurls_quer', 'hammercurls_schraegbank', 'farmers_walk', 'trizepsdruecken_untergriff', 'trizeps_kickbacks',
+  'bankdruecken_eng', 'bodendruecken_kh', 'dips_trizeps', 'dips_bank', 'liegestuetze_eng', 'kniebeuge_box',
+  'kniebeuge_ueberkopf', 'kniebeuge_zercher', 'kniebeuge_kh', 'sumo_kniebeuge_kh', 'kniebeuge_koerpergewicht',
+  'sprungkniebeuge', 'thruster_kettlebell', 'ausfallschritte_langhantel', 'ausfallschritte_gehend_langhantel',
+  'ausfallschritte_gehend', 'bulgarian_split_squat_multipresse', 'ausfallschritt_spruenge', 'step_ups_langhantel',
+  'step_ups_kh', 'sternspruenge', 'kreuzheben_trap_bar', 'kreuzheben_kabel', 'kreuzheben_sumo',
+  'kreuzheben_gestreckt', 'kreuzheben_einbeinig', 'good_mornings', 'kettlebell_swing', 'glute_bridge',
+  'glute_bridge_einbeinig', 'glute_kickbacks', 'cable_pull_through', 'fahrrad_crunches', 'crunches_diagonal',
+  'sit_ups', 'klappmesser', 'crunches_zehen', 'fersenberuehrungen', 'dead_bug', 'mountain_climbers', 'plank',
+  'side_plank', 'bauchroller', 'russian_twists', 'seitbeugen_kh', 'pallof_press', 'holzhacker_kabel',
+]);
 
 // ---- Plan erstellen ----
 
@@ -226,6 +300,7 @@ export const BUILD = {
   // Lassen sich nur schwer leichter machen oder brauchen viel Übung. Der Coach nimmt sie seltener, außer als Favorit.
   demanding: ['dips', 'klimmzuege', 'liegestuetze', 'kreuzheben'],
   demandingCost: 10,
+  lessCommonCost: 2, // verbreitete Variante statt Grundübung, außer als Favorit
   shortDay: 15, // Abzug für einen leeren Tag, bis zur gewünschten Mindestdauer sinkt er auf 0
   retries: 3, // so oft geht der Coach einen fertigen Entwurf noch einmal durch
   // Kompromisse, die der Coach durchrechnet, wenn die Wünsche nicht zusammenpassen

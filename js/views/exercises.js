@@ -1,5 +1,6 @@
 import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
 import { formatNumber } from '../format.js';
+import { matcher } from '../search.js';
 import { hasSets, listExercises, saveExercise } from '../store.js';
 import { button, chips, confirmSheet, emptyState, h, header, icon, openSheet, roundButton, row, safely, stepper, toast } from '../ui.js';
 import { exerciseThumb, showTechnique, withTechnique } from './technique.js';
@@ -12,7 +13,6 @@ let search = '';
 
 const muscleNames = (ids) => ids.map((id) => MUSCLES[id]?.name ?? id).join(', ');
 const groupsOf = (exercise) => exercise.primary.map((id) => MUSCLES[id]?.group);
-const describe = (exercise) => `${muscleNames(exercise.primary)} · ${EQUIPMENT[exercise.equipment] ?? 'Sonstiges'}`;
 const subtitle = (exercise) => muscleNames(exercise.primary) || (EQUIPMENT[exercise.equipment] ?? 'Sonstiges');
 
 const nameWithStar = (exercise) => (exercise.favorite ? [h('span', { class: 'favorite', role: 'img', 'aria-label': 'Favorit' }, '★'), ` ${exercise.name}`] : exercise.name);
@@ -30,11 +30,11 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
     const scrolled = filters.firstChild?.scrollLeft ?? 0;
     filters.replaceChildren(chips(options.map((o) => [o, o]), state.filter, (value) => { state.filter = value; draw(); }));
     filters.firstChild.scrollLeft = scrolled; // Filterleiste springt beim Tippen nicht zurück
-    const words = state.search.trim().toLocaleLowerCase('de').split(/\s+/);
+    const match = matcher(state.search);
     const hits = exercises.filter((e) =>
       (state.filter === HIDDEN ? e.archived : !e.archived)
       && ([ALL, HIDDEN].includes(state.filter) || (state.filter === FAVORITES ? e.favorite : groupsOf(e).includes(state.filter)))
-      && words.every((word) => `${e.name} ${describe(e)}`.toLocaleLowerCase('de').includes(word)));
+      && match(e)).sort((a, b) => match(b) - match(a)); // Treffer im Namen zuerst, sonst nach dem Alphabet
     list.replaceChildren(...(hits.length ? hits.map(toRow) : [emptyState('Keine passende Übung gefunden.')]), footer ?? '');
   };
   const input = h('input', {

@@ -1,7 +1,7 @@
 // Coach: rechnet Pläne durch und sucht Verbesserungen. Kennt weder Datenbank noch Oberfläche und ändert nie etwas selbst.
 // Regeln und Grenzwerte stehen in coach-rules.js.
 import {
-  AREAS, isCompound, LIMITS, movementOf, MOVEMENTS, OTHER_AREAS, PROBLEMS, PULL, PUSH, REGIONS, SHARE, statusOf, SUGGESTIONS,
+  AREAS, isCompound, LESS_COMMON, LIMITS, movementOf, MOVEMENTS, ON_REQUEST, OTHER_AREAS, PROBLEMS, PULL, PUSH, REGIONS, SHARE, statusOf, SUGGESTIONS,
 } from './coach-rules.js';
 import { formatDuration, formatNumber, formatRange } from './format.js';
 
@@ -169,9 +169,9 @@ export function applyChange(plan, change) {
   return { ...plan, days: plan.days.map((d) => (d.id === change.dayId ? { ...d, items: edit(d.items) } : d)) };
 }
 
-// Übungen, die der Coach vorschlagen darf
+// Übungen, die der Coach vorschlagen darf. Seltene nur, wenn sie Favorit sind.
 export const usable = (exercises, wishes) => [...exercises.values()].filter((e) =>
-  e.type !== 'hold' && e.primary.length && !e.archived && !wishes.excluded.includes(e.id) && wishes.equipment.includes(e.equipment));
+  e.type !== 'hold' && (e.favorite || !ON_REQUEST.has(e.id)) && e.primary.length && !e.archived && !wishes.excluded.includes(e.id) && wishes.equipment.includes(e.equipment));
 
 function changesFor(problem, plan, exercises, wishes, result) {
   const pool = usable(exercises, wishes);
@@ -180,8 +180,10 @@ function changesFor(problem, plan, exercises, wishes, result) {
   const { cost, minSets, maxSets } = SUGGESTIONS;
   const changes = [];
   const push = (price, change) => {
-    const favorite = exercises.get(change.exerciseId ?? change.item?.exerciseId)?.favorite;
-    changes.push({ ...change, cost: price + (change.repeats ? cost.repeated : 0) + (favorite ? cost.favorite : 0) });
+    const added = change.exerciseId ?? change.item?.exerciseId;
+    const favorite = exercises.get(added)?.favorite;
+    const taste = favorite ? cost.favorite : LESS_COMMON.has(added) ? cost.lessCommon : 0;
+    changes.push({ ...change, cost: price + (change.repeats ? cost.repeated : 0) + taste });
   };
   // Nie eine fast gleiche Übung am selben Tag und nichts, was nicht zum Tag passt
   const fits = (day, exercise, without) => suitsDay(exercise, day, exercises)

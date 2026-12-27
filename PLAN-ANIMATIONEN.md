@@ -200,6 +200,147 @@ Außer den drei letzten Zeilen oben (`schraegdruecken_maschine`, `seitheben_kabe
   Schultern gehalten und die Füße hinter Rollen gehakt.
 - `schulterdruecken_kh`: Der Text sagt „Sitze oder stehe“, die Animation zeigt nur die sitzende Ausführung.
 
+## Neue Übungen seit Version 1.12.0 (132)
+
+**Alle Anleitungen und Tipps dieser 132 Übungen sind selbst geschrieben**, passend zur Animation. Kein Text stammt aus RepDB.
+Die Muskeln folgen `catalog.json` des Animationsprojekts (Commit oben). Seitliche Bauchmuskeln zählen als Bauch, Hüftbeuger kennt die App nicht.
+Alle Animationen wurden an zwei Zeitpunkten angesehen. Trainer oder Fachleute haben weder Animationen noch Texte geprüft.
+
+| Übungs-ID | Übung | Animation (free-exercise-3d) |
+|---|---|---|
+| `negativ_bankdruecken` | Negativ-Bankdrücken | `decline-barbell-bench-press` |
+| `bankdruecken_breit` | Bankdrücken, breiter Griff | `wide-grip-barbell-bench-press` |
+| `bankdruecken_multipresse` | Bankdrücken an der Multipresse | `smith-machine-bench-press` |
+| `schraegbankdruecken_multipresse` | Schrägbankdrücken an der Multipresse | `smith-machine-incline-bench-press` |
+| `negativ_bankdruecken_kh` | Negativ-Bankdrücken mit Kurzhanteln | `decline-dumbbell-bench-press` |
+| `bankdruecken_kh_neutral` | Bankdrücken mit Kurzhanteln, neutraler Griff | `neutral-grip-dumbbell-bench-press` |
+| `schraegbankdruecken_kh_neutral` | Schrägbankdrücken mit Kurzhanteln, neutraler Griff | `incline-hammer-grip-dumbbell-press` |
+| `fliegende_kh` | Fliegende mit Kurzhanteln | `dumbbell-fly` |
+| `fliegende_schraeg_kh` | Schräge Fliegende mit Kurzhanteln | `incline-dumbbell-fly` |
+| `fliegende_negativ_kh` | Negative Fliegende mit Kurzhanteln | `decline-dumbbell-fly` |
+| `brustpresse_scheiben` | Brustpresse mit Hantelscheiben | `lever-chest-press` |
+| `fliegende_kabel_unten` | Fliegende am Kabel von unten | `low-cable-crossover` |
+| `brustdruecken_kabel` | Brustdrücken am Kabel, sitzend | `seated-cable-chest-press` |
+| `liegestuetze_erhoeht` | Liegestütze, Hände erhöht | `incline-push-up` |
+| `liegestuetze_fuesse_erhoeht` | Liegestütze, Füße erhöht | `feet-elevated-push-up` |
+| `liegestuetze_breit` | Liegestütze, breiter Griff | `wide-push-up` |
+| `latzug_eng_stange` | Latzug eng, gerade Stange | `close-grip-lat-pulldown` |
+| `latzug_untergriff` | Latzug im Untergriff | `underhand-lat-pulldown` |
+| `klimmzuege_untergriff` | Klimmzüge im Untergriff (Chin-ups) | `chin-up` |
+| `klimmzuege_v_griff` | Klimmzüge am V-Griff | `v-bar-pull-up` |
+| `klimmzuege_band` | Klimmzüge mit Band | `band-assisted-pull-up` |
+| `rudern_umgekehrt` | Umgekehrtes Rudern | `inverted-row` |
+| `rudern_kh_vorgebeugt` | Vorgebeugtes Rudern mit Kurzhanteln | `bent-over-dumbbell-row` |
+| `rudern_kh_schraegbank` | Rudern auf der Schrägbank | `incline-dumbbell-row` |
+| `rudern_langhantel_untergriff` | Rudern mit Langhantel, Untergriff | `reverse-grip-barbell-row` |
+| `rudern_multipresse` | Rudern an der Multipresse | `smith-machine-bent-over-row` |
+| `rudern_t_bar` | T-Bar-Rudern | `t-bar-row` |
+| `rudern_t_bar_polster` | T-Bar-Rudern mit Brustpolster | `chest-supported-t-bar-row` |
+| `rudern_hoch_maschine` | Hohes Rudern an der Maschine | `lever-high-row` |
+| `ueberzuege_langhantel` | Überzüge mit Langhantel | `barbell-pullover` |
+| `ueberzuege_kh` | Überzüge mit Kurzhantel | `dumbbell-pullover` |
+| `shrugs_langhantel` | Schulterheben mit Langhantel | `barbell-shrug` |
+| `rack_pulls` | Rack Pulls (Kreuzheben, erhöhter Start) | `rack-pull` |
+| `superman` | Superman | `superman` |
+| `schulterdruecken_langhantel_stehend` | Schulterdrücken mit Langhantel, stehend | `standing-military-press` |
+| `push_press` | Push Press (mit Beinschwung) | `push-press` |
+| `schulterdruecken_kh_stehend` | Schulterdrücken mit Kurzhanteln, stehend | `standing-dumbbell-shoulder-press` |
+| `arnold_press` | Arnold Press | `arnold-dumbbell-press` |
+| `schulterdruecken_multipresse` | Schulterdrücken an der Multipresse | `smith-machine-shoulder-press` |
+| `schulterdruecken_kabel` | Schulterdrücken am Kabel, sitzend | `seated-cable-shoulder-press` |
+| `schulterdruecken_kettlebell` | Schulterdrücken mit Kettlebells | `two-arm-kettlebell-press` |
+| `frontheben_kh` | Frontheben mit Kurzhanteln | `dumbbell-front-raise` |
+| `frontheben_kh_abwechselnd` | Frontheben mit Kurzhanteln, abwechselnd | `alternating-dumbbell-front-raise` |
+| `frontheben_kabel` | Frontheben am Kabel | `cable-front-raise` |
+| `frontheben_scheibe` | Frontheben mit Hantelscheibe | `front-plate-raise` |
+| `seitheben_sitzend` | Seitheben sitzend | `seated-dumbbell-lateral-raise` |
+| `aufrechtes_rudern_langhantel` | Aufrechtes Rudern mit Langhantel | `barbell-upright-row` |
+| `aufrechtes_rudern_kh` | Aufrechtes Rudern mit Kurzhanteln | `dumbbell-upright-row` |
+| `seitheben_vorgebeugt` | Vorgebeugtes Seitheben, sitzend | `seated-rear-delt-raise` |
+| `reverse_flys_schraegbank` | Reverse Flys auf der Schrägbank | `incline-reverse-fly` |
+| `reverse_flys_kabel` | Reverse Flys am Kabel | `cable-rear-delt-fly` |
+| `band_pull_aparts` | Band auseinanderziehen (Pull-Aparts) | `band-pull-apart` |
+| `curls_langhantel` | Bizepscurls mit Langhantel | `barbell-curl` |
+| `drag_curls` | Drag Curls | `drag-curl` |
+| `reverse_curls` | Reverse Curls (Obergriff) | `reverse-barbell-curl` |
+| `scottcurls` | Scottcurls | `preacher-curl` |
+| `scottcurls_maschine` | Scottcurls an der Maschine | `machine-preacher-curl` |
+| `curls_kh_abwechselnd` | Bizepscurls abwechselnd | `alternating-dumbbell-curl` |
+| `curls_kh_sitzend` | Bizepscurls sitzend | `seated-dumbbell-curl` |
+| `curls_kh_schraegbank` | Bizepscurls auf der Schrägbank | `incline-dumbbell-curl` |
+| `konzentrationscurls` | Konzentrationscurls | `concentration-curl` |
+| `zottman_curls` | Zottman Curls | `zottman-curl` |
+| `hammercurls_quer` | Hammercurls vor dem Körper | `cross-body-hammer-curl` |
+| `hammercurls_schraegbank` | Hammercurls auf der Schrägbank | `incline-hammer-curl` |
+| `hammercurls_seil` | Hammercurls am Seil | `cable-rope-hammer-curl` |
+| `farmers_walk` | Farmer’s Walk | `farmers-walk` |
+| `trizepsdruecken_seil` | Trizepsdrücken am Seil | `rope-triceps-pushdown` |
+| `trizepsdruecken_untergriff` | Trizepsdrücken im Untergriff | `reverse-grip-triceps-pushdown` |
+| `trizepsmaschine` | Trizepsmaschine | `machine-triceps-extension` |
+| `french_press_sz` | French Press mit SZ-Stange | `ez-bar-skull-crusher` |
+| `trizeps_ueberkopf_kh` | Trizepsstrecken über Kopf mit Kurzhantel | `standing-dumbbell-triceps-extension` |
+| `trizeps_kickbacks` | Trizeps-Kickbacks | `dumbbell-triceps-kickback` |
+| `bankdruecken_eng` | Enges Bankdrücken | `close-grip-barbell-bench-press` |
+| `bodendruecken_kh` | Bodendrücken mit Kurzhanteln (Floor Press) | `dumbbell-floor-press` |
+| `dips_trizeps` | Trizeps-Dips (aufrecht) | `triceps-dip` |
+| `dips_bank` | Dips an der Bank | `bench-dip` |
+| `liegestuetze_eng` | Enge Liegestütze | `close-grip-push-up` |
+| `frontkniebeuge` | Frontkniebeuge | `barbell-front-squat` |
+| `kniebeuge_box` | Box-Kniebeuge | `barbell-box-squat` |
+| `kniebeuge_ueberkopf` | Überkopf-Kniebeuge | `overhead-squat` |
+| `kniebeuge_zercher` | Zercher-Kniebeuge | `zercher-squat` |
+| `kniebeuge_multipresse` | Kniebeuge an der Multipresse | `smith-machine-squat` |
+| `kniebeuge_kh` | Kniebeuge mit Kurzhanteln | `dumbbell-squat` |
+| `goblet_squat` | Goblet Squat | `goblet-squat` |
+| `sumo_kniebeuge_kh` | Sumo-Kniebeuge mit Kurzhantel | `dumbbell-plie-squat` |
+| `kniebeuge_koerpergewicht` | Kniebeuge ohne Gewicht | `bodyweight-squat` |
+| `sprungkniebeuge` | Sprungkniebeuge | `jump-squat` |
+| `thruster_kettlebell` | Thruster mit Kettlebells | `kettlebell-thruster` |
+| `ausfallschritte_langhantel` | Ausfallschritte mit Langhantel | `barbell-lunge` |
+| `ausfallschritte_gehend_langhantel` | Gehende Ausfallschritte mit Langhantel | `barbell-walking-lunge` |
+| `ausfallschritte_gehend` | Gehende Ausfallschritte ohne Gewicht | `bodyweight-walking-lunge` |
+| `ausfallschritte_rueckwaerts` | Ausfallschritte rückwärts | `dumbbell-reverse-lunge` |
+| `bulgarian_split_squat_multipresse` | Bulgarische Kniebeuge an der Multipresse | `smith-machine-bulgarian-split-squat` |
+| `ausfallschritt_spruenge` | Ausfallschritt-Sprünge | `split-squat-jump` |
+| `step_ups_langhantel` | Step-ups mit Langhantel | `barbell-step-up` |
+| `step_ups_kh` | Step-ups mit Kurzhanteln | `dumbbell-step-up` |
+| `sternspruenge` | Sternsprünge | `star-jump` |
+| `kreuzheben_trap_bar` | Kreuzheben mit Trap-Bar | `trap-bar-deadlift` |
+| `kreuzheben_kabel` | Kreuzheben am Kabel | `cable-deadlift` |
+| `kreuzheben_sumo` | Sumo-Kreuzheben | `sumo-deadlift` |
+| `kreuzheben_gestreckt` | Kreuzheben mit gestreckten Beinen | `barbell-stiff-leg-deadlift` |
+| `kreuzheben_gestreckt_kh` | Kreuzheben mit gestreckten Beinen, Kurzhanteln | `dumbbell-stiff-leg-deadlift` |
+| `kreuzheben_einbeinig` | Einbeiniges Kreuzheben | `single-leg-dumbbell-deadlift` |
+| `good_mornings` | Good Mornings | `good-morning` |
+| `beinbeuger_sitzend` | Beinbeuger sitzend | `seated-leg-curl` |
+| `kettlebell_swing` | Kettlebell Swing, einarmig | `one-arm-kettlebell-swing` |
+| `glute_bridge_langhantel` | Glute Bridge mit Langhantel | `barbell-glute-bridge` |
+| `glute_bridge` | Glute Bridge (Beckenheben) | `glute-bridge` |
+| `glute_bridge_einbeinig` | Glute Bridge einbeinig | `single-leg-glute-bridge` |
+| `glute_kickbacks` | Glute Kickbacks im Vierfüßlerstand | `glute-kickback` |
+| `cable_pull_through` | Cable Pull-Through | `cable-pull-through` |
+| `wadenheben_beinpresse` | Wadenheben an der Beinpresse | `leg-press-calf-raise` |
+| `wadenheben_kh` | Wadenheben mit Kurzhanteln | `standing-dumbbell-calf-raise` |
+| `crunches` | Crunches | `crunch` |
+| `reverse_crunches` | Reverse Crunches | `reverse-crunch` |
+| `fahrrad_crunches` | Fahrrad-Crunches | `bicycle-crunch` |
+| `crunches_diagonal` | Diagonale Crunches | `cross-body-crunch` |
+| `sit_ups` | Sit-ups | `sit-up` |
+| `klappmesser` | Klappmesser | `jackknife-sit-up` |
+| `crunches_zehen` | Crunches zu den Zehen | `toe-toucher` |
+| `fersenberuehrungen` | Fersenberührungen | `alternating-heel-touch` |
+| `beinheben_liegend` | Beinheben liegend | `lying-leg-raise` |
+| `beinheben_stuetz` | Beinheben im Stütz | `captains-chair-leg-raise` |
+| `dead_bug` | Dead Bug | `dead-bug` |
+| `mountain_climbers` | Mountain Climbers | `mountain-climber` |
+| `plank` | Unterarmstütz (Plank) | `plank` |
+| `side_plank` | Seitstütz (Side Plank) | `side-plank` |
+| `bauchroller` | Bauchroller (Ab Wheel) | `ab-wheel-rollout` |
+| `russian_twists` | Russian Twists | `russian-twist` |
+| `seitbeugen_kh` | Seitbeugen mit Kurzhantel | `dumbbell-side-bend` |
+| `pallof_press` | Pallof Press | `pallof-press` |
+| `holzhacker_kabel` | Holzhacker am Kabel | `standing-cable-wood-chop` |
+
 ## Offene Punkte
 
 - `abduktoren`: Im Video geprüft, die Beine gehen gegen den Widerstand auseinander, also keine Verwechslung mit

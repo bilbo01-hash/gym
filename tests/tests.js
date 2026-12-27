@@ -1,7 +1,7 @@
 // Läuft im Browser gegen eine eigene Testdatenbank. Echte Daten werden nie berührt.
 import * as backup from '../js/backup.js';
 import { bodyFigure, dayMuscles, drawnMuscles } from '../js/body.js';
-import { CATALOG, MUSCLES, samplePlan } from '../js/catalog.js';
+import { CATALOG, EQUIPMENT, MUSCLES, samplePlan } from '../js/catalog.js';
 import * as coach from '../js/coach.js';
 import * as builder from '../js/coach-builder.js';
 import * as rules from '../js/coach-rules.js';
@@ -12,6 +12,7 @@ import { mediaFor, mediaIds } from '../js/media.js';
 import '../js/range.js';
 import * as progress from '../js/progress.js';
 import * as progressStore from '../js/progress-store.js';
+import { matcher, searchIds } from '../js/search.js';
 import * as store from '../js/store.js';
 import * as streak from '../js/streak.js';
 import * as streakStore from '../js/streak-store.js';
@@ -70,6 +71,51 @@ test('Startdaten werden angelegt und eigene Änderungen nie überschrieben', asy
   await store.seed();
   equal((await store.getExercise('latzug')).name, 'Mein Latzug');
   equal((await store.listPlans()).length, 0, 'gelöschter Plan kam zurück');
+});
+
+test('Jede Übung ist vollständig und eindeutig benannt', () => {
+  equal([CATALOG.length, new Set(CATALOG.map((e) => e.name)).size], [183, 183], 'Anzahl und Namen');
+  equal(searchIds().sort(), CATALOG.map((e) => e.id).sort(), 'Suchbegriffe');
+  for (const e of CATALOG) {
+    equal([e.name.length > 2, e.primary.length > 0, e.equipment in EQUIPMENT, e.step > 0, !!mediaFor(e.id)], [true, true, true, true, true], e.id);
+    equal(['weight', 'bodyweight', 'assisted', 'hold'].includes(e.type), true, `${e.id}: Zählweise`);
+    equal(e.primary.some((m) => e.secondary.includes(m)), false, `${e.id}: Muskel doppelt`);
+    if (e.equipment === 'koerper') equal(['bodyweight', 'hold'].includes(e.type), true, `${e.id}: Körpergewicht`);
+  }
+  const typed = (type) => CATALOG.filter((e) => e.type === type).map((e) => e.id);
+  equal([typed('hold'), typed('assisted')], [['plank', 'side_plank'], ['klimmzuege_band']]);
+});
+
+test('Suche findet englische, andere und verschieden geschriebene Namen', () => {
+  const find = (text) => { const match = matcher(text); return CATALOG.filter((e) => match(e)).map((e) => e.id); };
+  for (const [text, id] of [['Bench Press', 'bankdruecken'], ['lat pull down', 'latzug'], ['Latziehen', 'latzug'], ['Bizeps-Curls', 'curls_kh'],
+    ['KH Schulterdrücken', 'schulterdruecken_kh'], ['Rueckenstrecker', 'rueckenstrecker'], ['stepups', 'step_ups_kh'], ['step ups', 'step_ups_kh'],
+    ['Farmers Walk', 'farmers_walk'], ['Planke', 'plank'], ['Seated Leg Curl', 'beinbeuger_sitzend'], ['smith squat', 'kniebeuge_multipresse'], ['  trizeps  ', 'trizepsmaschine']]) {
+    equal(find(text).includes(id), true, text);
+  }
+  equal([find('').length, find('gibt es nicht').length], [CATALOG.length, 0]);
+  const match = matcher('hammergriff');
+  equal([match({ id: 'toString', name: 'x', primary: [], equipment: 'maschine' }), match({ id: 'x', name: 'Hammergriff', primary: [], equipment: 'maschine' })], [0, 2]);
+});
+
+test('Neue Übungen kommen dazu, alles Vorhandene bleibt unverändert', async () => {
+  // Stand vor 1.12.0: nur die ersten 51 Übungen, eine davon angepasst, dazu eine eigene, ein Plan und ein laufendes Training
+  await store.seed();
+  for (const e of CATALOG.slice(51)) await db.run(['exercises'], 'readwrite', (tx) => { tx.objectStore('exercises').delete(e.id); });
+  await store.saveExercise({ ...(await store.getExercise('latzug')), name: 'Mein Latzug', step: 1.25, favorite: true });
+  await store.saveExercise({ name: 'Goblet Squat', equipment: 'kurzhantel', type: 'weight', step: 2, primary: [], secondary: [] });
+  await doWorkout(0, [[0, 50, 8]]);
+  const plan = await store.activePlan();
+  await store.startWorkout(plan, plan.days[1]);
+  await store.setMeta('catalogVersion', 1);
+  const read = async () => Object.fromEntries(await Promise.all(['exercises', 'plans', 'workouts', 'sets'].map(async (s) => [s, await db.getAll(s)])));
+  const before = await read();
+  equal(before.exercises.length, 52);
+  await store.seed();
+  const after = await read();
+  equal(after.exercises.length, CATALOG.length + 1);
+  const old = new Set(before.exercises.map((e) => e.id));
+  equal({ ...after, exercises: after.exercises.filter((e) => old.has(e.id)) }, before);
 });
 
 test('Es läuft nie mehr als ein Training', async () => {
@@ -547,7 +593,7 @@ test('Coach: kein Vorschlag schadet an anderer Stelle (200 zufällige Pläne)', 
 });
 
 test('Coach: ausgeblendete und ausgeschlossene Übungen werden nie vorgeschlagen', () => {
-  const abs = ['crunch_kabel', 'crunch_maschine', 'beinheben'];
+  const abs = CATALOG.filter((e) => e.primary.includes('bauch')).map((e) => e.id);
   const exercises = new Map(CATALOG.map((e) => [e.id, { ...e, archived: e.id === 'crunch_maschine' }]));
   const wishes = wish({ excluded: ['beinheben'] });
   const plan = samplePlan();
@@ -668,9 +714,23 @@ test('Plan erstellen: Standardwünsche ergeben 2× Oberkörper und 1× Beine, je
     [['Oberkörper A', 6, 76], ['Beine', 6, 76], ['Oberkörper B', 6, 76]]);
   const sets = areaSets(draft, wishes);
   for (const area of wishes.focus) equal(sets[area] >= 10 && sets[area] <= 20, true, `${area}: ${sets[area]}`);
-  equal(draftIds(draft).flat().some((id) => id.includes('bank')), false, 'kein Bankdrücken');
+  equal(draftIds(draft).flat().some((id) => id.includes('bankdruecken')), false, 'kein Bankdrücken');
   equal(builder.judge(draft, wishes, known), { problems: [], notes: [], compromises: [] });
   equal(draft, builder.buildDraft(wishes, known), 'gleiche Wünsche, gleicher Entwurf');
+});
+
+test('Coach: Grundübungen zuerst, Seltenes nur als Favorit', () => {
+  const base = CATALOG.slice(0, 51).map((e) => e.id);
+  equal([...base, ...rules.LESS_COMMON, ...rules.ON_REQUEST].sort(), CATALOG.map((e) => e.id).sort(), 'jede Übung genau einmal eingeordnet');
+  const allowed = coach.usable(known, wish()).map((e) => e.id);
+  equal(allowed.some((id) => rules.ON_REQUEST.has(id) || id.includes('bankdruecken')), false, 'Seltenes');
+  const loved = new Map(CATALOG.map((e) => [e.id, { ...e, favorite: e.id === 'sternspruenge' }]));
+  equal(coach.usable(loved, wish()).some((e) => e.id === 'sternspruenge'), true, 'als Favorit');
+  for (const days of [2, 3, 4, 5]) {
+    const ids = draftIds(builder.buildDraft(wish({ days }), known)).flat();
+    const basics = ids.filter((id) => base.includes(id)).length;
+    equal(basics >= ids.length * 0.7, true, `${days} Tage: ${basics} von ${ids.length} sind Grundübungen (${ids.filter((id) => !base.includes(id))})`);
+  }
 });
 
 test('Plan erstellen: Ausschlüsse, Geräte und Höchstdauer gelten bei allen Tagen und Dauern', () => {
