@@ -31,6 +31,8 @@ const ICONS = {
   up: '<path d="m5 14.5 7-7 7 7"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
+  swap: '<path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/>',
+  skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
   down: '<path d="m5 9.5 7 7 7-7"/>',
 };
 

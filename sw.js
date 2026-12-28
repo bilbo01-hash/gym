@@ -10,7 +10,7 @@ const FILES = [
   './', 'version.js', 'manifest.webmanifest', 'css/app.css',
   'fonts/barlow-condensed-500.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/LICENSE.txt',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'js/app.js', 'js/backup.js', 'js/body.js', 'js/catalog.js', 'js/coach.js', 'js/coach-builder.js', 'js/coach-rules.js', 'js/coach-store.js', 'js/db.js', 'js/format.js', 'js/media.js', 'js/progress.js', 'js/progress-store.js', 'js/search.js', 'js/store.js', 'js/streak.js', 'js/streak-store.js', 'js/swipe.js',
+  'js/adjust.js', 'js/app.js', 'js/backup.js', 'js/body.js', 'js/catalog.js', 'js/coach.js', 'js/coach-builder.js', 'js/coach-rules.js', 'js/coach-store.js', 'js/db.js', 'js/format.js', 'js/media.js', 'js/progress.js', 'js/progress-store.js', 'js/search.js', 'js/store.js', 'js/streak.js', 'js/streak-store.js', 'js/swipe.js',
   'js/timer.js', 'js/ui.js', 'js/update.js',
   'js/views/coach.js', 'js/views/create.js', 'js/views/exercises.js', 'js/views/history.js', 'js/views/home.js', 'js/views/plans.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/streak.js',
   'js/views/technique.js', 'js/views/wishes.js', 'js/views/workout.js',

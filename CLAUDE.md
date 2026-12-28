@@ -84,6 +84,9 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
   auch offline und als Update von 1.10.0 mitten im Training. Veröffentlicht am 26.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 - **Version 1.12.0:** 132 neue Übungen, jetzt 183 (Liste in `PLAN-ANIMATIONEN.md`). Texte der neuen selbst geschrieben. Suche kennt englische und andere Namen.
   Coach bevorzugt Grundübungen. Am PC getestet (iPhone-Größe, offline, Update von 1.11.0 mitten im Training). Veröffentlicht am 28.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.13.0:** Laufendes Training spontan anpassen: hinzufügen, später machen, tauschen (auch mitten in der Übung), überspringen, mit offenen Übungen
+  beenden, danach einmalige Frage zum Plan. Behoben: Beenden während der Pause führte auf die Startseite statt in den Verlauf. Am PC getestet (iPhone-Größe,
+  offline, Update von 1.12.0 mitten im Training, Export und Import). Veröffentlicht am 28.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
@@ -106,6 +109,7 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 
 ## Offene Punkte
 
+- iPhone-Test von 1.13.0 steht aus, vor allem: Knopf „Gerät belegt“ und Plus-Kreis einhändig treffen, App mitten im Training schließen.
 - iPhone-Test von 1.12.0 steht aus, vor allem: Das Update lädt einmalig rund 8 MB Animationen, flüssiges Scrollen der langen Liste.
 - Der Besitzer wollte eine Liste „MIR FEHLEN“ schicken, sie kam nicht mit an. Übungen daraus ohne passende Animation: Ersatzbild oder Platzhalter, nie eine fremde Animation.
 - iPhone-Test von 1.3.0 und 1.3.1 steht aus, vor allem: Scrollposition und Tastatur nach dem Schließen der Technik.
@@ -166,6 +170,9 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 | Kettlebell, Band, Scheibe, Bauchroller | Gerät „Sonstiges“, Multipresse ist „Maschine“ | Keine neuen Geräte, gespeicherte Wünsche des Coachs bleiben gültig |
 | Coach: neue Übungen | `LESS_COMMON` nur mit klarem Vorteil, `ON_REQUEST` (Seltenes, alle weiteren Arten von Bankdrücken) nur als Favorit oder von Hand | Wunsch des Besitzers: Grundübungen zuerst |
 | Suche | Andere Namen stehen im Programm (`js/search.js`), nicht in der Datenbank. Treffer im Namen zuerst | Keine Migration, auch umbenannte Übungen werden gefunden |
+| Training anpassen | Gilt nur für heute und steht am Eintrag in `workouts.items`, keine Migration. Übersprungen ist nie ein eigener Satz | Der Plan bleibt unberührt, Kurve, Rekorde und Streak rechnen weiter nur mit Sätzen |
+| Tauschen mitten in der Übung | Gespeicherte Sätze bleiben bei der alten Übung, die neue übernimmt die restlichen | Vom Besitzer bestätigt |
+| Frage zum Plan | Einmal in der Zusammenfassung, nur für Übungen mit Satz. Verlassen der Seite heißt Nein | Wunsch des Besitzers: unaufdringlich |
 
 ## Projektaufbau
 
@@ -173,6 +180,7 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 - `js/app.js` Start, Navigation und Timerleiste
 - `js/db.js` Datenbank, Migrationen, automatische Sicherungen
 - `js/store.js` Fachlogik (Pläne, Trainings, Sätze, Vorschläge)
+- `js/adjust.js` laufendes Training anpassen, Texte für den Verlauf, Vorschläge beim Tauschen, Übernahme in den Plan (reine Berechnung)
 - `js/catalog.js` Muskeln, mitgelieferte Übungen, Beispielplan
 - `js/search.js` Suche mit englischen und anderen Namen
 - `js/coach-rules.js` alle Regeln, Grenzwerte, Muskelgruppen, Bewegungsarten und Standardwünsche des Coachs
@@ -204,6 +212,8 @@ Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
 - `goals`: unbenutzt seit 1.6.0. Alte Einträge bleiben liegen, der Store wird nie gelöscht
 - `workouts`: `status` (active/done), `startedAt`, `finishedAt`, `localDate`, `planId`, `planName`, `dayId`, `dayName`,
   `items[]` (Kopie des Plantags mit Übungsnamen), `currentItem`. Nie zwei aktive Trainings gleichzeitig.
+  Freiwillig an den `items`: `skipped`, `added`, `swap` (ersetzte Übung aus dem Plan), `swappedTo` (nach einigen Sätzen getauscht), genauer in `js/adjust.js`.
+  Freiwillig am Training: `askPlan`, solange die Frage zum Plan offen ist. Beim Beenden bekommt alles Offene `skipped`
 - `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
   `targetRepMin`, `targetRepMax`, `completedAt`, freiwillig `clean` (true sauber, false unsauber, fehlt = nicht beantwortet).
   Bei `hold` stehen in `reps`, `repMin` und `repMax` Sekunden, bei `assisted` ist `weight` die Hilfe in kg

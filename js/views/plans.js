@@ -1,12 +1,12 @@
 import { bodyFigure, dayMuscles } from '../body.js';
 import { analyse, hintsOf, minutesOf } from '../coach.js';
 import { forgetPlan, getIgnored, getWishes } from '../coach-store.js';
-import { formatDuration, formatRange, formatTarget, isHold, parseDuration, parseNumber, plural } from '../format.js';
+import { formatRange, formatTarget, plural } from '../format.js';
 import { loadSessions } from '../progress-store.js';
 import { activatePlan, activeWorkout, createPlan, deletePlan, exerciseMap, getPlan, listPlans, localDate, newId, newItem, savePlan, startWorkout, swapItem } from '../store.js';
 import { swipeToDelete } from '../swipe.js';
 import { askText, button, card, confirmSheet, emptyState, h, header, icon, iconButton, openSheet, row, safely, stepper, toast, topBar } from '../ui.js';
-import { pickExercise } from './exercises.js';
+import { itemSteppers, pickExercise } from './exercises.js';
 import { openProgress, sparkline } from './progress.js';
 import { showTechnique, withTechnique } from './technique.js';
 
@@ -238,26 +238,13 @@ export async function renderDayEdit(root, planId, dayId) {
   async function edit(item) {
     const save = (change) => safeSave(plan, change);
     const name = () => exercises.get(item.exerciseId)?.name ?? 'Übung';
-    const action = await openSheet(name(), (close) => {
-      // "von" und "bis" schieben sich gegenseitig mit, damit der Bereich immer stimmt.
-      const hold = isHold(exercises.get(item.exerciseId));
-      const range = { min: 1, max: hold ? 3600 : 100, step: hold ? 5 : 1, unit: hold ? 's' : '', mode: 'numeric', parse: whole };
-      const from = stepper({ ...range, label: hold ? 'Halten von' : 'Wiederholungen von', value: item.repMin,
-        onchange: save((v) => { item.repMin = v; if (item.repMax < v) to.show(item.repMax = v); }) });
-      const to = stepper({ ...range, label: hold ? 'Halten bis' : 'Wiederholungen bis', value: item.repMax,
-        onchange: save((v) => { item.repMax = v; if (item.repMin > v) from.show(item.repMin = v); }) });
-      return [
-        stepper({ label: 'Sätze', value: item.sets, min: 1, max: 20, mode: 'numeric', parse: whole, onchange: save((v) => { item.sets = v; }) }),
-        from,
-        to,
-        stepper({ label: 'Pause', unit: 'min', value: item.restSec, step: 15, min: 0, max: 900, format: formatDuration, parse: parseDuration,
-          onchange: save((v) => { item.restSec = v; }) }),
-        h('div', { class: 'stack' },
-          button('Fertig', () => close(), 'primary'),
-          button('Andere Übung wählen', () => close('swap')),
-          button('Aus dem Tag entfernen', () => close('remove'), 'quiet danger-text')),
-      ];
-    });
+    const action = await openSheet(name(), (close) => [
+      itemSteppers(item, exercises.get(item.exerciseId), save),
+      h('div', { class: 'stack' },
+        button('Fertig', () => close(), 'primary'),
+        button('Andere Übung wählen', () => close('swap')),
+        button('Aus dem Tag entfernen', () => close('remove'), 'quiet danger-text')),
+    ]);
     await queue;
     if (action === 'swap') {
       const exercise = await pickExercise('Andere Übung wählen');
@@ -290,9 +277,4 @@ export async function renderDayEdit(root, planId, dayId) {
         button('Tag später', moveDay(1), 'secondary', { disabled: plan.days.at(-1) === day }))
       : '',
     button('Tag löschen', erase, 'quiet danger-text'));
-}
-
-function whole(text) {
-  const value = parseNumber(text);
-  return value === null ? null : Math.round(value);
 }

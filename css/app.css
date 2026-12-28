@@ -308,6 +308,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .in-workout .page { gap: 12px; }
 .exercise-head { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-s); }
 .exercise-head h1 { font-size: var(--fs-name); line-height: 32px; letter-spacing: -.3px; }
+.head-buttons { flex: none; display: flex; gap: var(--gap-s); }
+.exercise-head.compact h1 { font-size: var(--fs-card); line-height: 26px; }
+.exercise-head.compact .head-buttons { flex-direction: column; gap: 6px; }
 .goal { color: var(--link); font-size: var(--fs-sub); line-height: 20px; font-weight: 500; text-wrap: pretty; }
 .hint { text-wrap: pretty; }
 .set-bars + .hint { margin-top: 14px; } /* beginnt erst unter dem Eingabebereich, sonst schaut eine halbe Zeile hervor */
@@ -339,6 +342,7 @@ button.set-bar:active { opacity: .7; }
 .rest-next .muted { font-weight: 400; }
 .rest-buttons { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: var(--gap-s); }
 .rest-buttons .btn { min-height: var(--btn); padding-inline: 4px; white-space: nowrap; }
+.half-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-s); margin-top: 8px; }
 .rest-over { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); font-size: var(--fs-sub); }
 .rest-over .btn { width: auto; }
 .rest-over p { flex: 1; color: var(--link); font-weight: 600; }
@@ -396,6 +400,13 @@ button.set:active { background: var(--card-press); }
 .thumb.figure { padding: 5px 0; }
 .thumb-open:active { opacity: .7; }
 .thumb-check { position: absolute; right: -2px; bottom: -2px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 2px solid var(--bg); border-radius: 50%; background: var(--bar); color: var(--bg); }
+.thumb-btn.skipped .thumb { opacity: .35; }
+.thumb-btn.skipped .thumb-check { background: var(--raised-press); color: var(--text); }
+.thumb-btn.skipped .thumb-check .icon { stroke-width: 3; }
+.thumb-btn.add { display: flex; align-items: center; justify-content: center; background: var(--raised); }
+.skip-note { text-align: center; font-weight: 600; }
+.suggested { display: flex; flex-direction: column; gap: var(--gap-s); }
+.plan-choice { max-width: 100%; height: auto; min-height: var(--tap); white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .thumb-check .icon { width: 13px; height: 13px; stroke-width: 4; }
 
 /* Technik: Muskeln, Schritte, Tipps */

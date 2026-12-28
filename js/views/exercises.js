@@ -1,5 +1,5 @@
 import { EQUIPMENT, GROUPS, MUSCLES } from '../catalog.js';
-import { formatNumber } from '../format.js';
+import { formatDuration, formatNumber, isHold, parseDuration, parseNumber } from '../format.js';
 import { matcher } from '../search.js';
 import { hasSets, listExercises, saveExercise } from '../store.js';
 import { button, chips, confirmSheet, emptyState, h, header, icon, openSheet, roundButton, row, safely, stepper, toast } from '../ui.js';
@@ -19,9 +19,11 @@ const nameWithStar = (exercise) => (exercise.favorite ? [h('span', { class: 'fav
 
 // Suchfeld, Filter und Liste. Wird in der Übungsliste und beim Auswählen benutzt.
 // toRow(übung) liefert die Zeile. draw(neueListe) zeichnet neu, Suche und Filter bleiben dabei stehen.
-function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }) {
+// suggested: Übungen, die ganz oben stehen, solange weder gesucht noch gefiltert wird.
+function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer, suggested = [] }) {
   const list = h('div', { class: 'list' });
   const filters = h('div');
+  const top = h('div', { class: 'suggested' });
   const draw = (updated = exercises) => {
     exercises = updated;
     const options = [ALL, ...(exercises.some((e) => e.favorite && !e.archived) ? [FAVORITES] : []), ...GROUPS];
@@ -35,6 +37,8 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
       (state.filter === HIDDEN ? e.archived : !e.archived)
       && ([ALL, HIDDEN].includes(state.filter) || (state.filter === FAVORITES ? e.favorite : groupsOf(e).includes(state.filter)))
       && match(e)).sort((a, b) => match(b) - match(a)); // Treffer im Namen zuerst, sonst nach dem Alphabet
+    const first = !state.search.trim() && state.filter === ALL ? suggested : [];
+    top.replaceChildren(...(first.length ? [h('h3', {}, 'Gleicher Muskel, anderes Gerät'), h('div', { class: 'list' }, first.map(toRow)), h('h3', {}, 'Alle Übungen')] : []));
     list.replaceChildren(...(hits.length ? hits.map(toRow) : [emptyState('Keine passende Übung gefunden.')]), footer ?? '');
   };
   const input = h('input', {
@@ -43,7 +47,7 @@ function exerciseBrowser(exercises, { state, toRow, showHidden = false, footer }
     oninput: (event) => { state.search = event.target.value; draw(); },
   });
   draw();
-  return { elements: [h('label', { class: 'search' }, icon('exercises'), input), filters, list], draw };
+  return { elements: [h('label', { class: 'search' }, icon('exercises'), input), filters, suggested.length > 0 && top, list].filter(Boolean), draw };
 }
 
 export async function renderExercises(root) {
@@ -169,12 +173,36 @@ async function adjustExercise(exercise) {
 }
 
 // Fenster zum Auswählen einer Übung. Liefert die Übung oder undefined. Das Bild öffnet die Technik darüber.
-export async function pickExercise(title = 'Übung auswählen') {
+export async function pickExercise(title = 'Übung auswählen', suggested = []) {
   const exercises = await listExercises();
   const picked = await openSheet(title, (close) => exerciseBrowser(exercises, {
     state: { filter: ALL, search: '' },
-    toRow: (e) => withTechnique(e, e.name, row(nameWithStar(e), subtitle(e), () => close(e))),
+    suggested,
+    toRow: (e) => withTechnique(e, e.name, row(nameWithStar(e), suggested.includes(e) ? `${EQUIPMENT[e.equipment] ?? 'Sonstiges'} · ${subtitle(e)}` : subtitle(e), () => close(e))),
     footer: button('Eigene Übung anlegen', () => close('neu')),
   }).elements, { tall: true });
   return picked === 'neu' ? createExercise() : picked;
+}
+
+const whole = (text) => {
+  const value = parseNumber(text);
+  return value === null ? null : Math.round(value);
+};
+
+// Sätze, Bereich und Pause eines Eintrags, für den Plan und für Hinzugefügtes im Training. save umschließt jede Änderung.
+// „von“ und „bis“ schieben sich gegenseitig mit, damit der Bereich immer stimmt.
+export function itemSteppers(item, exercise, save = (change) => change) {
+  const hold = isHold(exercise);
+  const range = { min: 1, max: hold ? 3600 : 100, step: hold ? 5 : 1, unit: hold ? 's' : '', mode: 'numeric', parse: whole };
+  const from = stepper({ ...range, label: hold ? 'Halten von' : 'Wiederholungen von', value: item.repMin,
+    onchange: save((v) => { item.repMin = v; if (item.repMax < v) to.show(item.repMax = v); }) });
+  const to = stepper({ ...range, label: hold ? 'Halten bis' : 'Wiederholungen bis', value: item.repMax,
+    onchange: save((v) => { item.repMax = v; if (item.repMin > v) from.show(item.repMin = v); }) });
+  return [
+    stepper({ label: 'Sätze', value: item.sets, min: 1, max: 20, mode: 'numeric', parse: whole, onchange: save((v) => { item.sets = v; }) }),
+    from,
+    to,
+    stepper({ label: 'Pause', unit: 'min', value: item.restSec, step: 15, min: 0, max: 900, format: formatDuration, parse: parseDuration,
+      onchange: save((v) => { item.restSec = v; }) }),
+  ];
 }

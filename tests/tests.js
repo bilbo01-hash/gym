@@ -1,4 +1,5 @@
 // Läuft im Browser gegen eine eigene Testdatenbank. Echte Daten werden nie berührt.
+import * as adjust from '../js/adjust.js';
 import * as backup from '../js/backup.js';
 import { bodyFigure, dayMuscles, drawnMuscles } from '../js/body.js';
 import { CATALOG, EQUIPMENT, MUSCLES, samplePlan } from '../js/catalog.js';
@@ -1423,6 +1424,187 @@ test('Halteübungen und unterstützte Übungen: Anzeige und Bereich', () => {
   equal([back.id, back.exerciseId, back.repMin, back.repMax], [item.id, 'brustpresse', 6, 8]);
   equal(store.swapItem({ ...back, repMax: 12 }, PRESS, help).repMax, 12, 'Bereich bleibt');
   equal(coach.usable(new Map([['h', { ...hold, primary: ['bauch'], secondary: [] }]]), wish()), [], 'nie im Entwurf des Coachs');
+});
+
+// ---- Training spontan anpassen ----
+
+const begin = async () => {
+  await store.seed();
+  const plan = await store.activePlan();
+  return store.startWorkout(plan, plan.days[0]);
+};
+const countsOf = async (w) => adjust.countById(await store.setsOf(w.id));
+const change = async (w, run) => { const counts = await countsOf(w); return store.updateWorkout(w.id, (now) => run(now, counts)); };
+const lift = async (w, n, count, weight = 50) => {
+  for (let i = 0; i < count; i++) await store.addSet({ workoutId: w.id, item: w.items[n], weight, reps: 7 });
+};
+const extra = async (id, more = {}) => {
+  const exercise = await store.getExercise(id);
+  return { ...store.newItem(exercise), name: exercise.name, ...more };
+};
+const names = (w) => w.items.map((i) => i.exerciseId);
+const now = (w) => w.items[w.currentItem].exerciseId;
+
+test('Anpassen: erste, mittlere und letzte Übung überspringen, danach geht es bei der nächsten offenen weiter', async () => {
+  let w = await begin();
+  const ids = w.items.map((i) => i.id);
+  w = await change(w, (x, c) => adjust.skip(x, ids[0], c));
+  equal([now(w), w.items[0].skipped], ['latzug', true]);
+  w = await change(w, (x, c) => adjust.skip({ ...x, currentItem: 2 }, ids[2], c));
+  equal(now(w), 'rudern_kabel');
+  w = await change(w, (x, c) => adjust.skip({ ...x, currentItem: 4 }, ids[4], c));
+  equal(now(w), 'latzug', 'nach der letzten geht es vorne weiter, Übersprungenes wird ausgelassen');
+  equal(adjust.openItems(w.items, await countsOf(w)).map((i) => i.id), [ids[1], ids[3]]);
+  equal(w, await store.activeWorkout(), 'steht so in der Datenbank');
+});
+
+test('Anpassen: nach 2 von 4 Sätzen überspringen und rückgängig machen', async () => {
+  let w = await begin();
+  const before = w.items[0];
+  await lift(w, 0, 2);
+  w = await change(w, (x, c) => adjust.skip(x, before.id, c));
+  equal([(await store.setsOf(w.id)).length, now(w), adjust.describeItem(w.items[0], 2)], [2, 'latzug', 'Nach 2 von 4 Sätzen übersprungen']);
+  w = await change(w, (x, c) => adjust.unskip(x, before.id, c));
+  equal([w.items[0], w.currentItem, (await store.setsOf(w.id)).length], [before, 0, 2]);
+});
+
+test('Anpassen: alle Übungen überspringen, die letzte bleibt stehen und lässt sich zurückholen', async () => {
+  let w = await begin();
+  for (const { id } of w.items) w = await change(w, (x, c) => adjust.skip(x, id, c));
+  equal([adjust.openItems(w.items, new Map()).length, w.currentItem], [0, 4]);
+  w = await change(w, (x, c) => adjust.unskip(x, w.items[1].id, c));
+  equal([adjust.openItems(w.items, new Map()).length, now(w)], [1, 'latzug']);
+});
+
+test('Anpassen: zwei Übungen hinzufügen, sie überstehen Neustart, Export und Import', async () => {
+  let w = await begin();
+  const [first] = w.items;
+  for (const id of ['butterfly', 'plank']) {
+    const item = await extra(id);
+    w = await change(w, (x) => adjust.addAfter(x, first.id, item));
+  }
+  equal([names(w).slice(0, 4), now(w)], [['brustpresse', 'plank', 'butterfly', 'latzug'], 'brustpresse']);
+  equal([w.items[1].added, w.items[1].sets, w.items[1].repMin, w.items[2].repMin, w.items[2].restSec], [true, 4, 30, 6, 180]);
+  await lift(w, 2, 1, 30);
+  w = await change(w, (x, c) => adjust.skip(x, w.items[3].id, c));
+  db.close();
+  equal(await store.activeWorkout(), w, 'nach dem Neustart');
+  const text = await backup.toFile(await backup.createExport()).text();
+  await fresh();
+  await store.seed();
+  await backup.applyImport(backup.parseImport(text).data);
+  equal(await store.activeWorkout(), w, 'nach dem Import');
+  equal((await progressStore.sessionsOf('butterfly')).length, 1, 'zählt für Kurve und Rekorde');
+});
+
+test('Anpassen: Später machen und wieder entfernen', async () => {
+  let w = await begin();
+  const [a, b] = w.items;
+  await lift(w, 0, 1);
+  w = await change(w, (x, c) => adjust.moveToEnd(x, a.id, c));
+  equal([names(w).at(-1), now(w), (await store.setsOf(w.id))[0].itemId], ['brustpresse', 'latzug', a.id]);
+  const item = await extra('butterfly');
+  w = await change(w, (x) => adjust.addAfter(x, b.id, item));
+  w = await change({ ...w }, (x, c) => adjust.removeAdded({ ...x, currentItem: 1 }, item.id, c));
+  equal([w.items.length, now(w)], [5, 'schulterdruecken_kh']);
+  equal(adjust.removeAdded(w, b.id, new Map()), w, 'Übungen aus dem Plan lassen sich nicht entfernen');
+  const single = { items: [a], currentItem: 0 };
+  equal(adjust.moveToEnd(single, a.id, new Map()), single);
+});
+
+test('Anpassen: Tauschen vor dem ersten Satz und mitten in der Übung', async () => {
+  let w = await begin();
+  const [a, b] = w.items;
+  const [press, fly, pull] = await Promise.all(['brustpresse', 'butterfly', 'klimmzuege'].map(store.getExercise));
+  w = await change(w, (x, c) => adjust.swapIn(x, a.id, { ...store.swapItem(a, press, fly), name: fly.name }, c, 'neu'));
+  equal([w.items[0].id, w.items[0].exerciseId, w.items[0].swap.name], [a.id, 'butterfly', a.name]);
+  const back = adjust.swapIn(w, a.id, { ...store.swapItem(w.items[0], fly, press), name: a.name }, new Map(), 'x');
+  equal(back.items[0], a, 'zurückgetauscht ist wie vorher');
+  await lift(w, 1, 3, 60);
+  w = await change(w, (x, c) => adjust.swapIn(x, b.id, { ...store.swapItem(b, null, pull), name: pull.name }, c, 'neu'));
+  equal([w.items[1].exerciseId, w.items[1].skipped, w.items[2].exerciseId, w.items[2].sets, now(w)], ['latzug', true, 'klimmzuege', 1, 'klimmzuege']);
+  equal(adjust.describeItem(w.items[1], 3), `Nach 3 von 4 Sätzen getauscht gegen ${pull.name}`);
+  const undone = adjust.unskip(w, b.id, await countsOf(w));
+  equal([undone.items.length, undone.items[1]], [5, b], 'Ersatz ohne Sätze entfällt wieder');
+  await lift(w, 2, 1, 0);
+  equal(adjust.unskip(w, b.id, await countsOf(w)).items[2].added, true, 'Ersatz mit Sätzen bleibt');
+});
+
+test('Anpassen: Beenden mit offenen Übungen, Verlauf, Streak und Fortschritt', async () => {
+  let w = await begin();
+  await store.finishWorkout(w.id);
+  equal((await store.getWorkout(w.id)).items.every((i) => i.skipped), true);
+  await store.deleteWorkout(w.id);
+  w = await store.startWorkout(await store.activePlan(), (await store.activePlan()).days[0]);
+  await lift(w, 0, 4);
+  await lift(w, 1, 2);
+  const before = await progressStore.loadSessions();
+  const done = await store.finishWorkout(w.id);
+  equal(done.items.map((i) => Boolean(i.skipped)), [false, true, true, true, true]);
+  equal(done.items.map((i, n) => adjust.describeItem(i, [4, 2, 0, 0, 0][n])).slice(0, 3), ['', 'Nach 2 von 4 Sätzen übersprungen', 'Übersprungen']);
+  equal(done.askPlan, undefined, 'nichts getauscht, keine Frage');
+  const after = await progressStore.loadSessions();
+  equal([...after.keys()].sort(), ['brustpresse', 'latzug'], 'Übersprungenes ohne Sätze erzeugt keine Werte');
+  equal(after.get('latzug')[0].sets, before.get('latzug')[0].sets);
+  const options = await progressStore.getOptions();
+  const target = progress.nextTarget({ sessions: after.get('latzug'), item: w.items[1], exercise: await store.getExercise('latzug'), options, today: store.localDate() });
+  equal([target.kind, target.weight, target.reps, Boolean(target.stuck)], ['more', 50, 8, false]);
+  await streakStore.saveWeekdays([streak.weekdayOf(done.localDate)]);
+  equal((await streakStore.getStreak()).streak, 1, 'zählt trotz übersprungener Übungen');
+});
+
+test('Anpassen: Frage nach dem Plan, Standard ist Nein', async () => {
+  let w = await begin();
+  const plan = await store.activePlan();
+  const [a, b] = w.items;
+  const [press, fly] = await Promise.all(['brustpresse', 'butterfly'].map(store.getExercise));
+  const one = await extra('plank', { sets: 2 });
+  const two = await extra('seitheben');
+  w = await change(w, (x) => adjust.addAfter(x, b.id, one));
+  w = await change(w, (x) => adjust.addAfter(x, one.id, two));
+  await lift(w, 0, 1);
+  w = await change(w, (x, c) => adjust.swapIn(x, a.id, { ...store.swapItem(a, press, fly), name: fly.name }, c, 'neu'));
+  await lift(w, 1, 1);
+  await lift(w, 3, 1, 0);
+  const done = await store.finishWorkout(w.id);
+  const sets = await store.setsOf(w.id);
+  equal((await store.openPlanChanges(done, sets)).map((c) => [c.type, c.item.exerciseId]), [['swap', 'butterfly'], ['add', 'plank']], 'ohne Sätze wird nichts angeboten');
+  equal(await store.getPlan(plan.id), plan, 'bis hier unverändert');
+  equal(await store.answerPlan(w.id, ['neu', one.id]), 2);
+  const day = (await store.getPlan(plan.id)).days[0];
+  equal(day.items.map((i) => i.exerciseId), ['butterfly', 'latzug', 'plank', ...plan.days[0].items.slice(2).map((i) => i.exerciseId)]);
+  equal([day.items[0].id, day.items[0].sets, day.items[2].sets, 'added' in day.items[2]], [a.id, 4, 2, false]);
+  equal((await store.getPlan(plan.id)).days.slice(1), plan.days.slice(1));
+  equal(await store.answerPlan(w.id, ['neu']), 0, 'nur einmal');
+  equal((await store.getWorkout(w.id)).askPlan, undefined);
+});
+
+test('Anpassen: Nein oder ein gelöschter Plan ändern nichts', async () => {
+  let w = await begin();
+  const plan = await store.activePlan();
+  const item = await extra('plank');
+  w = await change(w, (x) => adjust.addAfter(x, w.items[0].id, item));
+  await lift(w, 1, 1, 0);
+  const done = await store.finishWorkout(w.id);
+  equal(done.askPlan, true);
+  await store.answerPlan(w.id);
+  equal(await store.getPlan(plan.id), plan);
+  await store.updateWorkout(w.id, (x) => ({ ...x, askPlan: true }));
+  await store.deletePlan(plan.id);
+  equal(await store.openPlanChanges(done, await store.setsOf(w.id)), []);
+  equal(await store.answerPlan(w.id, [item.id]), 0);
+});
+
+test('Anpassen: Vorschläge beim Tauschen haben denselben Muskel und ein anderes Gerät', async () => {
+  await store.seed();
+  const exercises = await store.exerciseMap();
+  const press = exercises.get('brustpresse');
+  const found = adjust.alternatives(press, exercises, wish(), ['fliegende_kh']);
+  if (!found.length || found.length > 6) throw new Error(`${found.length} Vorschläge`);
+  for (const e of found) {
+    if (!e.primary.includes('brust') || e.equipment === 'maschine' || rules.DEFAULT_WISHES.excluded.includes(e.id) || e.id === 'fliegende_kh') throw new Error(e.id);
+  }
+  equal(adjust.alternatives({ id: 'x', primary: [] }, exercises, wish()), []);
 });
 
 const list = document.getElementById('list');

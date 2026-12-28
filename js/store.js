@@ -1,5 +1,6 @@
 // Fachlogik: Übungen, Pläne, Trainings und Sätze. Kennt keine Oberfläche.
 import * as db from './db.js';
+import { applyToDay, closeOpen, countById, planChanges } from './adjust.js';
 import { req } from './db.js';
 import { CATALOG, CATALOG_VERSION, samplePlan } from './catalog.js';
 import { isHold } from './format.js';
@@ -144,7 +145,36 @@ export async function finishWorkout(id) {
   const now = Date.now();
   // Vergessenes Training: als Ende zählt dann der letzte Satz.
   const finishedAt = lastSet && now - lastSet > HOUR ? lastSet : now;
-  return updateWorkout(id, (w) => ({ ...w, status: 'done', finishedAt }));
+  const counts = countById(sets);
+  return updateWorkout(id, (w) => {
+    const done = { ...w, items: closeOpen(w.items, counts), status: 'done', finishedAt };
+    // Nur dann wird danach einmal gefragt, ob etwas davon in den Plan soll.
+    return done.items.some((i) => i.added || i.swap) ? { ...done, askPlan: true } : done;
+  });
+}
+
+// Was sich nach diesem Training in den Plan übernehmen ließe, solange die Frage offen ist.
+export const openPlanChanges = async (workout, sets) => (workout.askPlan && workout.planId
+  ? planChanges(workout, await getPlan(workout.planId), countById(sets)) : []);
+
+// Beantwortet die Frage: übernimmt die gewählten Einträge (IDs) in den Plan, ohne Auswahl bleibt er unverändert.
+export async function answerPlan(workoutId, itemIds = []) {
+  const [sets, exercises] = await Promise.all([setsOf(workoutId), exerciseMap()]);
+  return db.run(['workouts', 'plans'], 'readwrite', async (tx) => {
+    const workouts = tx.objectStore('workouts');
+    const plans = tx.objectStore('plans');
+    const workout = await req(workouts.get(workoutId));
+    if (!workout?.askPlan) return 0;
+    const { askPlan, ...answered } = workout;
+    workouts.put(answered);
+    const plan = itemIds.length ? await req(plans.get(workout.planId)) : null;
+    const changes = planChanges(workout, plan, countById(sets)).filter((c) => itemIds.includes(c.item.id));
+    if (!changes.length) return 0;
+    const swap = (item, from, to) => swapItem(item, exercises.get(from), exercises.get(to) ?? { id: to });
+    const days = plan.days.map((d) => (d.id === workout.dayId ? applyToDay(d, workout, changes, swap) : d));
+    plans.put({ ...plan, days, updatedAt: Date.now() });
+    return changes.length;
+  });
 }
 
 export const deleteWorkout = (id) => db.run(['workouts', 'sets'], 'readwrite', async (tx) => {

@@ -1,5 +1,6 @@
 import { formatDay, formatLength, formatLongDay, formatMonth, formatSet, formatShortMonth, formatTime, plural, startWeight } from '../format.js';
-import { addSet, deleteWorkout, exerciseMap, finishedWorkouts, getWorkout, setsOf, suggestSet } from '../store.js';
+import { describeItem } from '../adjust.js';
+import { addSet, answerPlan, deleteWorkout, exerciseMap, finishedWorkouts, getWorkout, openPlanChanges, setsOf, suggestSet } from '../store.js';
 import * as db from '../db.js';
 import { countRecords, findRecords } from '../progress.js';
 import { getOptions, loadSessions } from '../progress-store.js';
@@ -47,11 +48,38 @@ export async function renderHistory(root) {
       : [emptyState('Hier erscheinen deine abgeschlossenen Trainings.', button('Zum Training', () => { location.hash = '#/training'; }, 'primary'))]));
 }
 
+const chosen = new Set(); // für den Plan ausgewählte Änderungen, gilt bis zum Verlassen der Seite
+
 export async function renderHistoryEntry(root, id) {
   const workout = await getWorkout(id);
   if (!workout || workout.status !== 'done') { location.replace('#/verlauf'); return; }
   const [sets, exercises, sessions, options] = await Promise.all([setsOf(id), exerciseMap(), loadSessions(), getOptions()]);
   const redraw = () => renderHistoryEntry(root, id);
+
+  // Einmalige Frage direkt nach dem Training. Wer sie übergeht und die Seite verlässt, lässt den Plan, wie er ist.
+  const changes = await openPlanChanges(workout, sets);
+  const planQuestion = () => {
+    const apply = button('In den Plan übernehmen', safely(async () => {
+      const count = await answerPlan(id, [...chosen]);
+      await redraw();
+      toast(count ? 'Plan geändert' : 'Der Plan bleibt, wie er ist');
+    }), 'secondary', { disabled: !chosen.size });
+    return card('', h('h2', {}, 'Auch in den Plan?'),
+      h('p', { class: 'muted' }, 'Das hast du heute geändert. Ohne Auswahl bleibt dein Plan, wie er ist.'),
+      h('div', { class: 'chips wrap' }, changes.map(({ type, item }) => {
+        const chip = h('button', {
+          type: 'button', class: 'chip plan-choice', 'aria-pressed': String(chosen.has(item.id)),
+          onclick: () => {
+            if (!chosen.delete(item.id)) chosen.add(item.id);
+            chip.setAttribute('aria-pressed', String(chosen.has(item.id)));
+            apply.disabled = !chosen.size;
+          },
+        }, type === 'add' ? `${item.name} dazu` : `${item.name} statt ${item.swap.name}`);
+        return chip;
+      })),
+      apply,
+      button('Nein, Plan so lassen', safely(async () => { await answerPlan(id); await redraw(); }), 'quiet'));
+  };
 
   // Meldet, wenn eine Korrektur Streak oder Joker verändert hat.
   const showChange = async (before, message = '') => {
@@ -86,9 +114,11 @@ export async function renderHistoryEntry(root, id) {
       await redraw();
       await showChange(before);
     });
+    const note = describeItem(item, own.length);
     return card('tight',
       withTechnique(exercise, item.name, h('h2', {}, item.name),
         exercise && own.length > 0 && roundButton('curve', `Fortschritt: ${item.name}`, () => openProgress(exercise.id))),
+      note && h('p', { class: 'muted' }, note),
       h('ol', { class: 'sets' }, own.map((set, n) => h('li', {}, h('button', {
         type: 'button', class: 'set', 'aria-label': `Satz ${n + 1}: ${formatSet(set, exercise)}${isRecord(set) ? ', Rekord' : ''}, bearbeiten`,
         onclick: safely(async () => {
@@ -98,7 +128,7 @@ export async function renderHistoryEntry(root, id) {
           await showChange(before);
         }),
       }, h('span', { class: 'muted' }, `Satz ${n + 1}`), h('span', { class: 'set-value' }, formatSet(set, exercise), isRecord(set) && h('span', { class: 'record-star' }, ' ★')), icon('next'))))),
-      !own.length && h('p', { class: 'muted' }, 'Nicht gemacht'),
+      !own.length && !item.skipped && h('p', { class: 'muted' }, 'Nicht gemacht'),
       button('Satz nachtragen', add, 'quiet small'));
   });
 
@@ -106,6 +136,9 @@ export async function renderHistoryEntry(root, id) {
     ...header(workout.dayName, { back: '#/verlauf', sub: formatLongDay(workout.startedAt) }),
     h('p', { class: 'muted' }, `${formatTime(workout.startedAt)} bis ${formatTime(workout.finishedAt)} Uhr · ${formatLength(workout.finishedAt - workout.startedAt)} · ${plural(sets.length, 'Satz', 'Sätze')}`),
     workoutSummary(workout, exercises, sessions, options, redraw) ?? '',
+    changes.length ? planQuestion() : '',
     ...sections,
     button('Training löschen', erase, 'secondary danger-text'));
+
+  return () => { chosen.clear(); if (workout.askPlan) answerPlan(id).catch(console.error); };
 }
