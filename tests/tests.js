@@ -1155,13 +1155,16 @@ test('Streak: Alte Wochenziele bleiben unangetastet liegen', async () => {
 const RANGE = { id: 'i', repMin: 6, repMax: 8, sets: 3 };
 const PRESS = { id: 'brustpresse', type: 'weight', step: 2.5 };
 // Ein Training aus Sätzen wie [60, 8] oder [60, 8, true]. Das dritte Feld ist die Antwort auf „Saubere Ausführung?“.
-const session = (date, sets, range = RANGE) => ({
-  workoutId: date, date, startedAt: Date.parse(date), done: true, planned: { [range.id]: range.sets },
+// Geplant sind so viele Sätze, wie da stehen, außer planned sagt etwas anderes.
+const session = (date, sets, range = RANGE, planned = sets.length) => ({
+  workoutId: date, date, startedAt: Date.parse(date), done: true, planned: { [range.id]: planned },
   sets: sets.map(([weight, reps, clean], i) => ({
-    id: `${date}#${i + 1}`, itemId: range.id, weight, reps, ...(clean === undefined ? {} : { clean }),
+    id: `${date}#${i + 1}`, itemId: range.id, weight, reps, ...(clean === undefined ? {} : { clean, cleanLast: true }),
     targetRepMin: range.repMin, targetRepMax: range.repMax, kind: 'work', position: i + 1,
   })),
 });
+// Dasselbe mit Antworten, wie sie vor 1.14.0 gespeichert wurden.
+const beforeRule = (sessions) => sessions.map((s) => ({ ...s, sets: s.sets.map(({ cleanLast, ...set }) => set) }));
 const history = (...list) => list.map(([w, n, ...sets]) => session(dayIn(w, n), sets));
 const target = (sessions, [w, n], { exercise = PRESS, item = RANGE, ...options } = {}) =>
   progress.nextTarget({ sessions, item, exercise, options: progress.cleanOptions(options), today: dayIn(w, n) });
@@ -1179,12 +1182,14 @@ test('Fortschritt: Mehr Gewicht ist immer besser, danach zählen Wiederholungen'
 
 test('Fortschritt: Ziel aus dem letzten Training', () => {
   equal(goal(target([], [1, 1])), ['first', undefined, 6]);
-  equal(goal(target(history([1, 1, [60, 7], [60, 6]]), [2, 1])), ['more', 60, 8]);
-  equal(goal(target(history([1, 1, [60, 4]]), [2, 1])), ['more', 60, 5]);
+  equal(goal(target(history([1, 1, [60, 6], [60, 7]]), [2, 1])), ['last', 60, 8]);
+  equal(goal(target(history([1, 1, [60, 7], [60, 5]]), [2, 1])), ['last', 60, 6], 'der letzte Satz zählt');
+  equal(goal(target(history([1, 1, [60, 8], [60, 8], [60, 8], [60, 7]]), [2, 1])), ['last', 60, 8]);
+  equal(goal(target([session(dayIn(1, 1), [[60, 8], [60, 8]], RANGE, 4)], [2, 1])), ['last', 60, 8], 'nicht zu Ende gemacht');
 });
 
 test('Fortschritt: 60 kg × 8 sauber steigert erst in der nächsten Woche', () => {
-  const done = history([1, 1, [60, 8, true], [60, 7]]);
+  const done = history([1, 1, [60, 7], [60, 8, true]]);
   equal(goal(target(done, [1, 5])), ['same', 60, 8], 'gleiche Woche');
   equal(target(done, [1, 5]).next, { from: 60, weight: 62.5, validFrom: dayIn(2, 1) });
   equal(goal(target(done, [1, 7])), ['same', 60, 8], 'Sonntag');
@@ -1204,13 +1209,43 @@ test('Fortschritt: Unsauber oder nicht beantwortet steigert nicht', () => {
   equal([goal(open), open.ask.id], [['clean', 60, 8], `${dayIn(1, 1)}#2`], 'fragt nach');
 });
 
-test('Fortschritt: Wann nach der Ausführung gefragt wird', () => {
-  const ask = (sets, options) => progress.openQuestion(session(MONDAY, sets), RANGE, progress.cleanOptions(options), PRESS)?.position ?? null;
-  equal([ask([[60, 7]]), ask([[60, 8]]), ask([[60, 8, true], [60, 8]]), ask([[60, 8, false], [60, 7]]), ask([[60, 8, false], [60, 8]])],
-    [null, 1, null, null, 2]);
-  equal(ask([[62.5, 5], [60, 8]]), null, 'leichterer Satz entscheidet nichts');
+test('Fortschritt: Nur der letzte Satz löst die Frage aus', () => {
+  const ask = (sets, planned = 4, exercise = PRESS) => progress.openQuestion(session(MONDAY, sets, RANGE, planned), RANGE, progress.DEFAULT_OPTIONS, exercise)?.position ?? null;
+  const at = (...reps) => reps.map((n) => [60, n]);
+  equal(ask(at(8, 8, 8, 7)), null, '8/8/8/7');
+  equal(ask(at(7, 7, 6, 8)), 4, '7/7/6/8');
+  equal(ask(at(7, 7, 6, 10)), 4, 'mehr als 8');
+  equal([ask(at(8)), ask(at(8, 9)), ask(at(8, 8, 8))], [null, null, null], 'letzter Satz übersprungen oder noch offen');
+  equal(ask([[60, 8], [60, 8], [60, 8], [55, 8]]), null, 'letzter Satz mit weniger Gewicht');
+  equal(ask([[60, 6], [60, 6], [60, 6], [62.5, 8]]), 4, 'letzter Satz mit mehr Gewicht');
+  equal(ask([[20, 8], [25, 8]], 2, { type: 'assisted', step: 5 }), null, 'letzter Satz mit mehr Hilfe');
+  equal([ask(at(7, 7, 6, 8, 6)), ask(at(7, 7, 6, 6, 8))], [null, 5], 'ein zusätzlicher Satz ist der letzte');
+  equal([ask([...at(7, 7, 7), [60, 8, true]]), ask([...at(7, 7, 7), [60, 8, false]])], [null, null], 'schon beantwortet');
+  equal(ask([[60, 7], [60, 8, true], [60, 8]], 2), 3, 'neuer letzter Satz, neue Frage');
+});
+
+test('Fortschritt: Nur der letzte Satz steigert, ein zusätzlicher Satz nimmt die Vormerkung zurück', () => {
+  const next = (...sets) => goal(target(history([1, 1, ...sets]), [2, 1]));
+  equal(next([60, 7], [60, 8, true]), ['raise', 62.5, 6]);
+  equal(next([60, 7], [60, 8, true], [60, 6]), ['last', 60, 7]);
+  equal(next([60, 7], [60, 8, true], [60, 8, false]), ['clean', 60, 8]);
+  equal(next([60, 8], [60, 8], [55, 8]), ['last', 60, 8], 'leichter');
+  // Zweimal dieselbe Übung an einem Tag: Jeder Eintrag hat seinen eigenen letzten Satz.
+  const twice = session(dayIn(1, 1), [[60, 8, true], [60, 6]]);
+  twice.sets[1].itemId = 'z';
+  twice.planned = { i: 1, z: 1 };
+  equal(goal(target([twice], [2, 1])), ['raise', 62.5, 6]);
+});
+
+test('Fortschritt: Vor 1.14.0 vorgemerkte Steigerungen bleiben, auch mit der früheren Einstellung', () => {
+  const next = (sets, day = [2, 1], options = {}, planned = 3) =>
+    goal(target(beforeRule([session(dayIn(1, 1), sets, RANGE, planned)]), day, options));
+  equal(next([[60, 8, true], [60, 7], [60, 6]]), ['raise', 62.5, 6], 'früherer Satz');
+  equal(next([[60, 8, true], [60, 7]], [1, 5]), ['same', 60, 8], 'gilt weiter erst ab Montag');
+  equal(next([[60, 7, true], [60, 7], [60, 6]]), ['last', 60, 7], 'auf 7 berichtigt');
   const all = { raiseWhen: 'all' };
-  equal([ask([[60, 8]], all), ask([[60, 8], [60, 8], [60, 8]], all), ask([[60, 8], [60, 8], [60, 7]], all)], [null, 3, null]);
+  equal(next([[60, 8, true], [60, 7], [60, 6]], [2, 1], all), ['last', 60, 7]);
+  equal(next([[60, 8], [60, 8], [60, 8, true], [60, 5]], [2, 1], all), ['raise', 62.5, 6]);
 });
 
 test('Fortschritt: Ist die Steigerung in dieser Woche schon vorgemerkt, wird nicht noch einmal gefragt', () => {
@@ -1220,20 +1255,12 @@ test('Fortschritt: Ist die Steigerung in dieser Woche schon vorgemerkt, wird nic
     [null, 1, null, 1]);
 });
 
-test('Fortschritt: Steigerung erst, wenn alle Sätze die Obergrenze erreichen', () => {
-  const all = { raiseWhen: 'all' };
-  equal(goal(target(history([1, 1, [60, 8, true], [60, 7], [60, 6]]), [2, 1], all)), ['clean', 60, 8]);
-  equal(goal(target(history([1, 1, [60, 8], [60, 8], [60, 8, true]]), [2, 1], all)), ['raise', 62.5, 6]);
-  equal(goal(target(history([1, 1, [60, 8], [57.5, 8], [60, 8, true]]), [2, 1], all)), ['clean', 60, 8], 'ein leichterer Satz');
-  equal(goal(target(history([1, 1, [60, 8], [60, 8], [60, 8, true], [60, 5]]), [2, 1], all)), ['raise', 62.5, 6], 'Zusatzsatz schadet nicht');
-});
-
 test('Fortschritt: Es zählt, was wirklich gemacht wurde', () => {
   const done = [1, 1, [60, 8, true]];
-  equal(goal(target(history(done, [2, 1, [60, 7]]), [3, 1])), ['more', 60, 8], 'Vorschlag nicht genommen');
-  equal(goal(target(history(done, [2, 1, [65, 5]]), [3, 1])), ['more', 65, 6], 'mehr genommen');
-  equal(goal(target(history(done, [1, 4, [62.5, 5]]), [2, 1])), ['more', 62.5, 6], 'schon in derselben Woche gesteigert');
-  equal(goal(target(history([1, 1, [60, 7], [62.5, 5]]), [2, 1])), ['more', 62.5, 6]);
+  equal(goal(target(history(done, [2, 1, [60, 7]]), [3, 1])), ['last', 60, 8], 'Vorschlag nicht genommen');
+  equal(goal(target(history(done, [2, 1, [65, 5]]), [3, 1])), ['last', 65, 6], 'mehr genommen');
+  equal(goal(target(history(done, [1, 4, [62.5, 5]]), [2, 1])), ['last', 62.5, 6], 'schon in derselben Woche gesteigert');
+  equal(goal(target(history([1, 1, [60, 7], [62.5, 5]]), [2, 1])), ['last', 62.5, 6]);
 });
 
 test('Fortschritt: Nach einer Steigerung zweimal unter 6', () => {
@@ -1253,8 +1280,8 @@ test('Fortschritt: Verschiedene Bereiche steigern getrennt', () => {
   const light = { id: 'j', repMin: 10, repMax: 12, sets: 3 };
   const mixed = [session(dayIn(1, 1), [[60, 8, true]]), session(dayIn(1, 4), [[45, 11]], light)];
   equal(goal(target(mixed, [2, 1])), ['raise', 62.5, 6]);
-  equal(goal(target(mixed, [2, 1], { item: light })), ['more', 45, 12]);
-  equal(goal(target(mixed, [2, 1], { item: { id: 'k', repMin: 8, repMax: 12, sets: 3 } })), ['more', 45, 12], 'neuer Bereich nimmt das letzte Training');
+  equal(goal(target(mixed, [2, 1], { item: light })), ['last', 45, 12]);
+  equal(goal(target(mixed, [2, 1], { item: { id: 'k', repMin: 8, repMax: 12, sets: 3 } })), ['last', 45, 12], 'neuer Bereich nimmt das letzte Training');
   equal(progress.lastSets(mixed, RANGE).map((s) => s.weight), [60]);
 });
 
@@ -1335,17 +1362,21 @@ test('Rekorde je Training: jede Übung zählt einmal, der Startwert nicht', () =
 
 test('Fortschritt: Texte', () => {
   const text = (sessions, day, more = {}) => targetText(target(sessions, day, more), RANGE, more.exercise ?? PRESS, dayIn(...day));
-  equal(text(history([1, 1, [60, 7]]), [2, 1]), 'Heute 60 kg × 8, letztes Mal 7');
-  equal(text(history([1, 1, [60, 8, false]]), [2, 1]), 'Heute 60 kg × 8 sauber, letztes Mal 8');
+  equal(text(history([1, 1, [60, 7]]), [2, 1]), 'Heute 60 kg, Ziel: 8 im letzten Satz');
+  equal(text(history([1, 1, [60, 8, false]]), [2, 1]), 'Heute 60 kg, Ziel: 8 sauber im letzten Satz');
   equal(text(history([1, 1, [60, 8, true]]), [2, 1]), 'Neue Stufe: 62,5 kg, etwa 6 Wdh.');
   equal(text(history([1, 1, [60, 8, true]]), [1, 3]), 'Diese Woche 60 kg, ab Montag 62,5 kg');
+  equal(text(history([1, 1, [0, 8]]), [2, 1], { exercise: { type: 'bodyweight' } }), 'Heute 9 Wdh., letztes Mal 8');
   equal(text([], [1, 1]), 'Erstes Mal: Wähle ein Gewicht für etwa 6 Wdh.');
   const line = (sessions, period = 'alles', today = dayIn(12, 1)) => progressText(sessions, PRESS, progress.DEFAULT_OPTIONS, { period, today });
-  equal(line(history([1, 1, [57.5, 8, true]], [10, 1, [62.5, 7]])), '+5 kg seit Januar, noch 1 Wdh. bis 65 kg');
+  equal(line(history([1, 1, [57.5, 8, true]], [10, 1, [62.5, 7]])), '+5 kg seit Januar, noch 1 Wdh. im letzten Satz bis 65 kg');
   // Weniger Wiederholungen oder weniger Gewicht erscheinen nie als Rückschritt.
   const after = line(history([1, 1, [60, 8, true]], [2, 1, [62.5, 5]]));
-  equal(after, '+2,5 kg seit Januar, noch 3 Wdh. bis 65 kg');
-  equal(line(history([1, 1, [62.5, 5]], [2, 1, [60, 7]])), '60 kg, noch 1 Wdh. bis 62,5 kg');
+  equal(after, '+2,5 kg seit Januar, noch 3 Wdh. im letzten Satz bis 65 kg');
+  equal(line(history([1, 1, [62.5, 5]], [2, 1, [60, 7]])), '60 kg, noch 1 Wdh. im letzten Satz bis 62,5 kg');
+  equal(line(history([1, 1, [60, 8], [60, 6]])), '60 kg, noch 2 Wdh. im letzten Satz bis 62,5 kg', 'nicht der beste Satz');
+  equal(line(history([1, 1, [60, 8], [55, 8]])), '60 kg, 8 Wdh. im letzten Satz bis 62,5 kg', 'letzter Satz leichter');
+  equal(line(history([1, 1, [60, 8, false]])), '60 kg, 8 Wdh. sauber im letzten Satz bis 62,5 kg');
   equal(/[-−]\d|weniger|schlechter/.test(after), false);
 });
 
@@ -1382,15 +1413,15 @@ test('Fortschritt: Rekordsatz löschen oder korrigieren wirkt sofort, alte Daten
 
 test('Fortschritt: Antwort steht am Satz, übersteht Korrektur, Export und Import', async () => {
   await store.seed();
-  const id = await pressOn(dayIn(1, 1), [[60, 8]]);
+  const id = await pressOn(dayIn(1, 1), [[60, 7], [60, 7], [60, 6], [60, 8]]);
   const at = async () => goal(target(await progressStore.sessionsOf('brustpresse'), [2, 1], { item: { ...RANGE, sets: 4 } }));
-  const [set] = await store.setsOf(id);
+  const set = (await store.setsOf(id)).at(-1);
   equal(await at(), ['clean', 60, 8]);
   const answered = await progressStore.answerClean(set.id, true);
-  equal([answered.weight, answered.reps, answered.clean], [60, 8, true]);
+  equal(answered, { ...set, clean: true, cleanLast: true, updatedAt: answered.updatedAt }, 'sonst bleibt alles gleich');
   equal(await at(), ['raise', 62.5, 6]);
   await store.changeSet(answered, { weight: 60, reps: 7 });
-  equal(await at(), ['more', 60, 8], 'doch nur 7');
+  equal(await at(), ['last', 60, 8], 'doch nur 7: Vormerkung zurückgenommen');
   await store.changeSet(answered, { weight: 60, reps: 8 });
   await progressStore.saveOptions({ recordReps: 6 });
   const text = await backup.toFile(await backup.createExport()).text();
@@ -1548,7 +1579,7 @@ test('Anpassen: Beenden mit offenen Übungen, Verlauf, Streak und Fortschritt', 
   equal(after.get('latzug')[0].sets, before.get('latzug')[0].sets);
   const options = await progressStore.getOptions();
   const target = progress.nextTarget({ sessions: after.get('latzug'), item: w.items[1], exercise: await store.getExercise('latzug'), options, today: store.localDate() });
-  equal([target.kind, target.weight, target.reps, Boolean(target.stuck)], ['more', 50, 8, false]);
+  equal([target.kind, target.weight, target.reps, target.final, Boolean(target.stuck)], ['last', 50, 8, null, false]);
   await streakStore.saveWeekdays([streak.weekdayOf(done.localDate)]);
   equal((await streakStore.getStreak()).streak, 1, 'zählt trotz übersprungener Übungen');
 });

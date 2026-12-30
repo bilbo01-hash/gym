@@ -45,7 +45,7 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - Auf localhost ist der Service Worker aus, damit man immer den neuesten Code sieht. Mit `?sw=1` einschalten.
   Der eingebaute Browser der Claude-App ist dafür ungeeignet, dafür gibt es das Skript.
 
-## Stand (28.12.2026)
+## Stand (30.12.2026)
 
 - Version 1.0.0 war die erste veröffentlichte Version: Pläne, Training mit einzeln gespeicherten Sätzen,
   Pausentimer, Verlauf, 51 Übungen und eigene, Export und Import, Offline-Betrieb, Updates.
@@ -87,6 +87,8 @@ Auf dem PC gibt es weder Node noch Python, deshalb läuft alles mit PowerShell u
 - **Version 1.13.0:** Laufendes Training spontan anpassen: hinzufügen, später machen, tauschen (auch mitten in der Übung), überspringen, mit offenen Übungen
   beenden, danach einmalige Frage zum Plan. Behoben: Beenden während der Pause führte auf die Startseite statt in den Verlauf. Am PC getestet (iPhone-Größe,
   offline, Update von 1.12.0 mitten im Training, Export und Import). Veröffentlicht am 28.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
+- **Version 1.14.0:** Gewicht steigern nur noch nach dem letzten Satz (Regeln unter „Fortschritt“), Einstellung „ein Satz / alle Sätze“ entfernt, Texte zum Ziel angepasst.
+  Am PC getestet (iPhone-Größe, offline, Update von 1.13.0 mitten im Training mit vorgemerkter Steigerung). Veröffentlicht am 30.12.2026, vom Besitzer auf dem iPhone noch nicht getestet.
 
 ## Design
 
@@ -109,6 +111,8 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 
 ## Offene Punkte
 
+- iPhone-Test von 1.14.0 steht aus, vor allem: Frage nur nach dem letzten Satz, Vormerkung verschwindet nach Korrektur auf 7.
+- Bei 375 x 667 mit zweizeiligem Übungsnamen verdeckt der Eingabebereich die Satzwerte knapp (Animation ist dann schon auf 100 px verkleinert). Scrollen hilft.
 - iPhone-Test von 1.13.0 steht aus, vor allem: Knopf „Gerät belegt“ und Plus-Kreis einhändig treffen, App mitten im Training schließen.
 - iPhone-Test von 1.12.0 steht aus, vor allem: Das Update lädt einmalig rund 8 MB Animationen, flüssiges Scrollen der langen Liste.
 - Der Besitzer wollte eine Liste „MIR FEHLEN“ schicken, sie kam nicht mit an. Übungen daraus ohne passende Animation: Ersatzbild oder Platzhalter, nie eine fremde Animation.
@@ -162,7 +166,8 @@ Schwarz-blau, seit 1.10.0 überall. Die Vorlagen liegen nur lokal in `gym-design
 | Streak: Auslegung | Vorholen zählt wie Nachholen. Bei Streak 0 kein Joker-Einsatz. Pausen auch rückwirkend. Training in der Pause zählt | Vom Besitzer bestätigt |
 | Streak: Start | Zählt ab dem Tag der Einrichtung, Ausfälle erst ab dem nächsten Montag (an einem Montag sofort) | Nie rückwirkend rot |
 | Fortschritt: Maßstab | Erst das Gewicht, dann die Wiederholungen. Kein geschätztes Maximalgewicht (1RM), nirgends | Trainingsprinzip des Besitzers: Sätze bis zum Muskelversagen, 6 bis 8 Wiederholungen |
-| Fortschritt: Berechnung | Ziel, Steigerung, Kurve und Rekorde entstehen immer neu aus den Sätzen. Gespeichert wird nur die Antwort `clean` am Satz | Korrigieren und Löschen wirkt sofort |
+| Fortschritt: Berechnung | Ziel, Steigerung, Kurve und Rekorde entstehen immer neu aus den Sätzen. Gespeichert wird nur die Antwort `clean` am Satz (mit `cleanLast`) | Korrigieren und Löschen wirkt sofort |
+| Fortschritt: letzter Satz | Nur der letzte Satz einer Übung entscheidet über die Steigerung, früher ein Satz oder alle Sätze | Wunsch des Besitzers. Vorher Vorgemerktes bleibt |
 | Fortschritt: Stufe | Das vorhandene `step` der Übung gilt für Plus, Minus und Steigerung | Eine Einstellung statt zwei, vom Besitzer bestätigt |
 | Fortschritt: Rückgänge | Neutrale Farbe, kein Rot, kein Minus, keine Rückschritts-Texte | Wunsch des Besitzers |
 | Halten und Unterstützung | Mitgeliefert: `plank`, `side_plank` (Halten) und `klimmzuege_band` (Unterstützung). Sonst als eigene Übung. Mit vorhandenen Sätzen ist `type` gesperrt | Sonst würden alte Sätze falsch gelesen |
@@ -215,9 +220,10 @@ Datenbank `gym-app`, sechs Stores. Die Animationen ändern daran nichts.
   Freiwillig an den `items`: `skipped`, `added`, `swap` (ersetzte Übung aus dem Plan), `swappedTo` (nach einigen Sätzen getauscht), genauer in `js/adjust.js`.
   Freiwillig am Training: `askPlan`, solange die Frage zum Plan offen ist. Beim Beenden bekommt alles Offene `skipped`
 - `sets`: `workoutId`, `itemId`, `exerciseId`, `position`, `weight`, `reps`, `kind` (bisher nur `work`),
-  `targetRepMin`, `targetRepMax`, `completedAt`, freiwillig `clean` (true sauber, false unsauber, fehlt = nicht beantwortet).
+  `targetRepMin`, `targetRepMax`, `completedAt`, freiwillig `clean` (true sauber, false unsauber, fehlt = nicht beantwortet)
+  und `cleanLast` (true: Antwort nach der Regel „letzter Satz“, fehlt bei Antworten vor 1.14.0).
   Bei `hold` stehen in `reps`, `repMin` und `repMax` Sekunden, bei `assisted` ist `weight` die Hilfe in kg
-- `meta`: Schlüssel und Wert: `settings` (`sound`, `progress` mit `raiseWhen` any/all und `recordReps`), `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
+- `meta`: Schlüssel und Wert: `settings` (`sound`, `progress` mit `recordReps` und `raiseWhen` any/all, das nur noch alte Antworten auslegt), `timer`, `lastExportAt`, `catalogVersion`, `coachWishes`, `coachIgnored`,
   `streak` (`start`, `schedules[]` mit `validFrom` und `weekdays[]`, `pauses[]` mit `id`, `from`, `to`), `streakTold` (bestätigte Meldungen),
   `coachUndo` (bleibt wie `timer` und `lastExportAt` auf dem Gerät, steht nicht in der Exportdatei)
 - Dazu `createdAt` und `updatedAt`, wo sinnvoll. Kurzhanteln: Gewicht je Hantel. Körpergewicht: `weight` ist das Zusatzgewicht.
@@ -270,9 +276,13 @@ Gilt nur, wenn die App vom Home-Bildschirm gestartet wurde (Klasse `installed` a
 ## Fortschritt
 
 Alles in `js/progress.js`, gemessen am besten Satz eines Trainings (schwerster, dann meiste Wiederholungen):
-- `nextTarget` liefert das Ziel: `first`, `more` (eine Wiederholung mehr), `clean` (Obergrenze noch einmal sauber), `same` (Steigerung vorgemerkt,
+- `nextTarget` liefert das Ziel: `first`, `more` (ohne Gewicht: eine Wiederholung mehr), `last` (mit Gewicht: so viele im letzten Satz),
+  `clean` (Obergrenze im letzten Satz noch einmal sauber), `same` (Steigerung vorgemerkt,
   gilt erst ab Montag) oder `raise` (neues Gewicht). `target.stuck` steht für zwei Trainings in Folge unter der Untergrenze nach einer Steigerung.
-- Nur Sätze mit dem schwersten Gewicht des Trainings und `clean: true` lösen eine Steigerung aus. Maßgeblich ist die letzte Woche mit dieser Übung.
+- Nur der letzte Satz löst Frage und Steigerung aus (`finalSet`): Alle geplanten Sätze sind gemacht, zusätzliche zählen mit, er hat das schwerste Gewicht
+  des Trainings, erreicht die Obergrenze und hat `clean: true`. Ein zusätzlicher Satz danach ist der neue letzte und nimmt die Vormerkung zurück, bis er selbst zählt.
+- Antworten ohne `cleanLast` stammen aus der Zeit vor 1.14.0 und gelten weiter nach der alten Regel (`oldAnswer`), damit Vorgemerktes bleibt. Nicht entfernen.
+- Maßgeblich ist die letzte Woche mit dieser Übung.
 - Jeder Wiederholungsbereich steigert für sich (`sessionsFor`), Rekorde und Kurve gelten über alle Bereiche.
 - `findRecords` geht alle Sätze der Reihe nach durch. Das erste Training ist der Startwert, Gleichstand ist kein Rekord. Ein Gewichtsrekord braucht
   mindestens `recordReps` Wiederholungen (Standard 5), ohne Gewicht gibt es keine Untergrenze.

@@ -266,12 +266,13 @@ export async function renderWorkout(root) {
   });
 
   // ---- Fragen zur Ausführung und zum Gewicht ----
-  const openNow = pendingQuestion(past, current, item, options, exercise);
+  // Kommt noch ein weiterer Satz dazu, ist der bisherige nicht der letzte.
+  const openNow = !entering && pendingQuestion(past, current, item, options, exercise);
   const openBefore = !isSkipped && !today.length && target.ask;
   const question = openNow
-    ? cleanQuestion(openNow, exercise, { after: async (clean) => {
+    ? cleanQuestion(openNow, exercise, { after: async (saved) => {
       await redraw();
-      const raise = clean && notedRaise({ ...current, sets: current.sets.map((s) => (s.id === openNow.id ? { ...s, clean } : s)) }, item, options, exercise);
+      const raise = notedRaise({ ...current, sets: current.sets.map((s) => (s.id === saved.id ? saved : s)) }, item, options, exercise);
       toast(raise ? `Vorgemerkt: ${noteText(raise, exercise)}` : 'Das Gewicht bleibt');
     } })
     : openBefore

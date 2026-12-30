@@ -4,7 +4,7 @@ import { formatDay, formatLongDay, formatTime, plural } from '../format.js';
 import { getMeta, getSettings, saveSettings } from '../store.js';
 import { getOptions, saveOptions } from '../progress-store.js';
 import { playSignal, prepareSound, stopTimer } from '../timer.js';
-import { button, card, confirmSheet, h, header, openSheet, reportError, row, safely, segments, stepper, toast } from '../ui.js';
+import { button, card, confirmSheet, h, header, openSheet, reportError, row, safely, stepper, toast } from '../ui.js';
 
 const summary = (data) => {
   const done = data.workouts?.filter((w) => w.status === 'done').length ?? 0;
@@ -75,11 +75,6 @@ export async function renderSettings(root) {
     onchange: safely(async () => { await saveSettings({ sound: sound.checked }); }),
   });
 
-  const raise = h('div', {});
-  const drawRaise = (value) => raise.replaceChildren(segments([['any', 'Ein Satz reicht'], ['all', 'Alle Sätze']], value,
-    safely(async (next) => { await saveOptions({ raiseWhen: next }); drawRaise(next); })));
-  drawRaise(progress.raiseWhen);
-
   root.replaceChildren(
     ...header('Einstellungen', { back: '#/training' }),
     section('Daten sichern',
@@ -97,9 +92,6 @@ export async function renderSettings(root) {
         h('span', { class: 'row-title' }, 'Ton am Pausenende'),
         h('span', { class: 'muted' }, 'Nur bei eingeschaltetem Display')), sound),
       button('Ton testen', () => { prepareSound(); playSignal(); })),
-    section('Steigerung',
-      h('p', { class: 'muted' }, 'Wann steigt das Gewicht? Sobald so viele Sätze sauber die obere Wiederholungszahl erreichen:'),
-      raise),
     section('Rekorde',
       h('p', { class: 'muted' }, 'Ein neues Höchstgewicht zählt als Rekord ab so vielen Wiederholungen:'),
       stepper({ label: 'Wiederholungen', value: progress.recordReps, min: 1, max: 30, mode: 'numeric',

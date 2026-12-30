@@ -3,10 +3,12 @@
 //
 // Ein „Training“ ist hier: { workoutId, date, startedAt, done, planned: { Satzziel je itemId }, sets: [...] } einer einzigen Übung.
 // Einzige gespeicherte Zutat ist set.clean: true = sauber, false = unsauber, fehlt = nicht gefragt.
+// Dazu set.cleanLast: true, wenn nach der Regel „nur der letzte Satz“ gefragt wurde (seit 1.14.0).
 import { isAssisted, isHold } from './format.js';
 import { addDays, mondayOf } from './streak.js';
 
-export const DEFAULT_OPTIONS = { raiseWhen: 'any', recordReps: 5 }; // raiseWhen: 'any' ein Satz, 'all' alle Sätze
+export const DEFAULT_OPTIONS = { raiseWhen: 'any', recordReps: 5 };
+// raiseWhen ist die frühere Einstellung „ein Satz / alle Sätze“. Sie gilt nur noch für alte Antworten, siehe oldAnswer.
 
 export const cleanOptions = (saved) => ({
   raiseWhen: saved?.raiseWhen === 'all' ? 'all' : 'any',
@@ -32,24 +34,28 @@ const stepOf = (exercise) => (exercise?.step > 0 ? exercise.step : 2.5);
 const raised = (weight, step, exercise) => round(isAssisted(exercise) ? Math.max(0, weight - step) : weight + step);
 export const nextWeight = (weight, exercise) => raised(weight, stepOf(exercise), exercise);
 
-// ---- Obergrenze erreicht? ----
+// ---- Obergrenze im letzten Satz erreicht? ----
 
-// Nur Sätze mit dem schwersten Gewicht des Trainings entscheiden über die Steigerung.
-function topHits(session, repMax, exercise) {
-  const best = bestSet(session.sets, exercise);
-  if (!best || !hasSteps(best, exercise)) return [];
-  return session.sets.filter((s) => s.weight === best.weight && s.reps >= repMax);
+// Der letzte Satz eines Eintrags, sobald alle geplanten Sätze gemacht sind. Zusätzliche Sätze zählen mit. Sonst null.
+function finalSet(session, itemId, item) {
+  const own = session.sets.filter((s) => s.itemId === itemId);
+  return own.length >= (session.planned?.[itemId] ?? item.sets ?? 1) ? own.at(-1) : null;
 }
 
-// Der Satz, dessen Antwort zählt, und ob die Steigerung damit feststeht.
+// Antworten aus Versionen vor 1.14.0 (ohne cleanLast) galten auch an früheren Sätzen. Was damit vorgemerkt war, bleibt.
+function oldAnswer(session, hits, item, options) {
+  const planned = session.planned?.[session.sets[0].itemId] ?? item.sets ?? 1;
+  return (options.raiseWhen === 'all' ? hits.slice(planned - 1) : hits).some((s) => s.clean === true && !s.cleanLast);
+}
+
+// Der Satz, dessen Antwort zählt, und ob die Steigerung damit feststeht. Es entscheidet nur der letzte Satz,
+// und nur mit dem schwersten Gewicht des Trainings.
 function verdict(session, item, options, exercise) {
-  const hits = topHits(session, item.repMax, exercise);
-  if (options.raiseWhen === 'all') {
-    const planned = session.planned?.[session.sets[0]?.itemId] ?? item.sets ?? 1;
-    const last = hits.slice(planned - 1);
-    return { reached: last.some((s) => s.clean === true), ask: last.at(-1) };
-  }
-  return { reached: hits.some((s) => s.clean === true), ask: hits.at(-1) };
+  const best = bestSet(session.sets, exercise);
+  if (!best || !hasSteps(best, exercise)) return { reached: false };
+  const hits = session.sets.filter((s) => s.weight === best.weight && s.reps >= item.repMax);
+  const finals = hits.filter((s) => s === finalSet(session, s.itemId, item));
+  return { reached: finals.some((s) => s.clean === true) || oldAnswer(session, hits, item, options), ask: finals.at(-1) };
 }
 
 // Der Satz, zu dem „Saubere Ausführung?“ noch offen ist, sonst null.
@@ -94,14 +100,21 @@ export function nextTarget({ sessions, item, exercise, options = DEFAULT_OPTIONS
       : { kind: 'same', weight: raise.from, reps: item.repMax, last, next: raise };
   }
 
-  const target = { kind: 'more', weight: last.weight, reps: last.reps + (isHold(exercise) ? 5 : 1), last };
   const steps = hasSteps(last, exercise);
-  if (steps && last.reps >= item.repMax) return { ...target, kind: 'clean', reps: item.repMax, session, ask: openQuestion(session, item, options, exercise) };
+  if (!steps) return { kind: 'more', weight: last.weight, reps: last.reps + (isHold(exercise) ? 5 : 1), last };
+
+  // Mit Gewicht zählt der letzte Satz. final fehlt, wenn er ausgelassen wurde oder leichter war.
+  const closing = finalSet(session, itemIdIn(session, item), item);
+  const final = closing?.weight === last.weight ? closing : null;
+  const target = {
+    kind: final?.reps >= item.repMax ? 'clean' : 'last', weight: last.weight, reps: Math.min(item.repMax, (final ?? last).reps + 1),
+    last, final, ask: openQuestion(session, item, options, exercise),
+  };
 
   // Nach einer Steigerung zweimal in Folge unter der Untergrenze: kleinere Stufe oder zurück.
   const bests = past.map((s) => bestSet(s.sets, exercise));
   const [previous] = bests.slice(-2);
-  if (steps && bests.length > 2 && previous.weight === last.weight && previous.reps < item.repMin && last.reps < item.repMin) {
+  if (bests.length > 2 && previous.weight === last.weight && previous.reps < item.repMin && last.reps < item.repMin) {
     const before = bests.findLast((s) => s.weight !== last.weight);
     if (before && loadOf(before, exercise) < loadOf(last, exercise)) {
       const between = (weight) => compareSets({ weight, reps: 0 }, { ...last, reps: 0 }, exercise) < 0
@@ -128,11 +141,14 @@ export const withWeight = (sets, weight, item, exercise) => {
   return sets.map((s) => (s.weight === best.weight && weight !== s.weight ? { ...s, weight, reps: item.repMin } : s));
 };
 
-// Sätze der letzten Einheit, passend zum Bereich. Kam die Übung dort doppelt vor, zählt möglichst derselbe Eintrag.
+// Kam die Übung in einem Training doppelt vor, zählt möglichst derselbe Eintrag.
+const itemIdIn = (session, item) => (session.sets.some((s) => s.itemId === item.id) ? item.id : session.sets.at(-1).itemId);
+
+// Sätze der letzten Einheit, passend zum Bereich.
 export function lastSets(sessions, item) {
   const session = sessionsFor(sessions, item).at(-1);
   if (!session) return [];
-  const wanted = session.sets.some((s) => s.itemId === item.id) ? item.id : session.sets.at(-1).itemId;
+  const wanted = itemIdIn(session, item);
   return session.sets.filter((s) => s.itemId === wanted);
 }
 

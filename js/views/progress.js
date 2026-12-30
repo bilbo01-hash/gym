@@ -12,7 +12,7 @@ import { withTechnique } from './technique.js';
 
 const reps = (n) => plural(n, 'Wiederholung', 'Wiederholungen');
 
-// Das Ziel vor der Übung, z. B. „Heute 60 kg × 8, letztes Mal 7“.
+// Das Ziel vor der Übung, z. B. „Heute 60 kg, Ziel: 8 im letzten Satz“. Ohne Gewicht „Heute 9 Wdh., letztes Mal 8“.
 export function targetText(target, item, exercise) {
   const load = target.weight === undefined ? '' : formatLoad(target.weight, exercise);
   const amount = (n) => (isHold(exercise) ? `${n} s` : String(n));
@@ -22,10 +22,9 @@ export function targetText(target, item, exercise) {
       return `Erstes Mal: Wähle ${isAssisted(exercise) ? 'so viel Hilfe' : 'ein Gewicht'} für etwa ${target.reps} Wdh.`;
     case 'raise': return `Neue Stufe: ${load}, etwa ${target.reps} Wdh.`;
     case 'same': return `Diese Woche ${load}, ab Montag ${formatLoad(target.next.weight, exercise)}`;
-    default: {
-      const today = formatSet({ weight: target.weight, reps: target.reps }, exercise);
-      return `Heute ${today}${target.kind === 'clean' ? ' sauber' : ''}, letztes Mal ${amount(target.last.reps)}`;
-    }
+    case 'last': return `Heute ${load}, Ziel: ${target.reps} im letzten Satz`;
+    case 'clean': return `Heute ${load}, Ziel: ${target.reps} sauber im letzten Satz`;
+    default: return `Heute ${formatSet({ weight: target.weight, reps: target.reps }, exercise)}, letztes Mal ${amount(target.last.reps)}`;
   }
 }
 
@@ -50,12 +49,10 @@ function nextStepText(sessions, exercise, options, today) {
   const target = nextTarget({ sessions, item, exercise, options, today });
   if (target.kind === 'raise') return `nächste Stufe: ${formatLoad(target.weight, exercise)}`;
   if (target.kind === 'same') return `ab Montag ${formatLoad(target.next.weight, exercise)}`;
-  const stepless = isHold(exercise) || ((isBodyweight(exercise) || isAssisted(exercise)) && !target.weight);
-  if (stepless) return `nächstes Ziel: ${formatReps(target.reps, exercise)}`;
+  if (target.kind === 'more') return `nächstes Ziel: ${formatReps(target.reps, exercise)}`;
   const next = formatLoad(nextWeight(target.last.weight, exercise), exercise);
-  if (options.raiseWhen === 'all') return `alle Sätze mit ${item.repMax} Wdh. sauber bis ${next}`;
-  if (target.kind === 'clean') return `${item.repMax} Wdh. sauber bis ${next}`;
-  return `noch ${item.repMax - target.last.reps} Wdh. bis ${next}`;
+  if (target.kind === 'clean') return `${item.repMax} Wdh. sauber im letzten Satz bis ${next}`;
+  return `${target.final ? `noch ${item.repMax - target.final.reps}` : item.repMax} Wdh. im letzten Satz bis ${next}`;
 }
 
 // Zuwachs im gezeigten Zeitraum, z. B. „+10 kg seit Oktober“. Leer, wenn es keinen gibt: Rückgänge werden nie genannt.
@@ -80,7 +77,7 @@ export function progressText(sessions, exercise, options, { period, today }) {
 // ---- Frage „Saubere Ausführung?“ ----
 
 export function cleanQuestion(set, exercise, { text = 'Saubere Ausführung?', after }) {
-  const answer = (clean) => safely(async () => { await answerClean(set.id, clean); await after(clean); });
+  const answer = (clean) => safely(async () => { await after(await answerClean(set.id, clean)); });
   return h('div', { class: 'clean-question', role: 'group', 'aria-label': `${formatSet(set, exercise)}: ${text}` },
     h('p', {}, h('strong', {}, formatSet(set, exercise)), h('span', {}, text)),
     button('Ja', answer(true), 'primary small'),

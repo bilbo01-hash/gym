@@ -42,12 +42,12 @@ export async function loadSessions(exerciseId = null) {
 
 export const sessionsOf = async (exerciseId) => (await loadSessions(exerciseId)).get(exerciseId) ?? [];
 
-// Merkt sich die Antwort am Satz. Gewicht und Wiederholungen bleiben unberührt.
+// Merkt sich die Antwort am letzten Satz einer Übung. Gewicht und Wiederholungen bleiben unberührt.
 export const answerClean = (setId, clean) => db.run(['sets'], 'readwrite', async (tx) => {
   const store = tx.objectStore('sets');
   const set = await req(store.get(setId));
   if (!set) throw new Error('Satz nicht gefunden');
-  const saved = { ...set, clean, updatedAt: Date.now() };
+  const saved = { ...set, clean, cleanLast: true, updatedAt: Date.now() };
   store.put(saved);
   return saved;
 });
